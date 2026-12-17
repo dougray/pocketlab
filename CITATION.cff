@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use Pocketlab or its ideas, please cite it as below."
+title: "Pocketlab"
+type: software
+abstract: "A learning app for home labbing, built on the Androx phone cluster."
+authors:
+  - alias: "dugcanlift"
+license: AGPL-3.0-only
+date-released: 2026-12-17
