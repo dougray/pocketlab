@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 dugcanlift
+// One correct run of each lesson. Entries: [screen, line], ['answer', text] or ['save', screen, path, text].
+const con = (...lines) => lines.map(l => ['console', l]);
+const lap = (...lines) => lines.map(l => ['laptop', l]);
+const answer = text => [['answer', text]];
+const PAGE = '/var/www/html/index.html';
+
+export const solutions = {
+  lesson1: v => [...con('pwd', 'ls', `cd ${v.dir}`, `cat ${v.file}`), ...answer(v.word), ...con('man ls')],
+  lesson2: v => [...con(`mkdir ${v.dir}`, `echo "${v.text}" > ${v.dir}/${v.file}`, `cp ${v.dir}/${v.file} ${v.dir}/${v.copy}`,
+    `mv ${v.dir}/${v.file} ${v.dir}/${v.renamed}`, `rm ${v.dir}/${v.copy}`), ...answer('no')],
+  lesson3: v => [...con('whoami', `sudo adduser ${v.name}`, v.password, v.password, `sudo usermod -aG sudo ${v.name}`,
+    `su ${v.name}`, v.password, 'sudo whoami', 'exit'), ...answer('b')],
+  lesson4: v => [...con('ls -l', `chmod 600 ${v.secret}`, `chmod u+x ${v.script}`, `sudo chown ${v.other} ${v.secret}`, `cat ${v.secret}`), ...answer(v.other)],
+  lesson5: () => [...con('sudo apt update', 'sudo apt install nginx', 'y', 'curl localhost'), ...answer('a')],
+  lesson6: () => [...con('systemctl status nginx', 'sudo systemctl start nginx', 'sudo systemctl enable nginx',
+    'sudo systemctl stop nginx', 'journalctl -u nginx', 'sudo systemctl start nginx'), ...answer('b')],
+  lesson7: v => [...con('sudo apt install -y openssh-server'), ...lap(`ssh ${v.name}@pocket`, 'yes', v.password, 'exit',
+    'ssh-keygen', '', '', `ssh-copy-id ${v.name}@pocket`, v.password, `ssh ${v.name}@pocket`,
+    'sudo nano /etc/ssh/sshd_config'),
+    ['save', 'laptop', '/etc/ssh/sshd_config', 'Port 22\nPasswordAuthentication no\n'],
+    ...lap('sudo systemctl restart ssh'), ...answer('b')],
+  lesson8: v => [...con('sudo apt install -y nginx', `sudo nano ${PAGE}`), ['save', 'console', PAGE, `<h1>${v.message}</h1>\n`],
+    ...con('curl localhost', 'sudo ss -tlnp', 'sudo apt install -y ufw', 'sudo ufw allow ssh', 'sudo ufw enable', 'y', 'sudo ufw allow http'),
+    ...lap('curl http://pocket'), ...answer('b')],
+  lesson9: v => [...lap(`curl pocket:${v.port}`), ...con('sudo systemctl start nginx', `sudo chmod 644 ${PAGE}`, `sudo ufw allow ${v.port}`),
+    ...lap(`curl pocket:${v.port}`)],
+};
