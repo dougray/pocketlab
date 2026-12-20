@@ -7,8 +7,5 @@ keep this notice and the copyright notices in the source files.
 
 Concept and design: dugcanlift.
 
-Artwork is NOT covered by the AGPL
-----------------------------------
-The Pocketlab logo and app icon (assets/logo.png, assets/icon.png, web/logo.png and web/icon-*.png) are
-Copyright (C) 2026 dugcanlift, all rights reserved. The AGPL-3.0 licence covers the software, not this artwork.
-If you distribute or host a modified version of Pocketlab, replace these files with your own.
+The logo and app icon (assets/logo.png, assets/icon.png, web/logo.png and web/icon-*.png) are
+Copyright (C) 2026 dugcanlift and are covered by the same AGPL-3.0 licence as the software.
