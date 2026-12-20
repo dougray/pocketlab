@@ -1,5 +1,7 @@
 # Pocketlab
 
+![Pocketlab](assets/logo.png)
+
 Learn to set up a basic Linux server, on an old phone. Nine short lessons: looking around, files, users and `sudo`,
 permissions, installing software, services, SSH, serving a page behind a firewall, and break-and-fix.
 
@@ -17,6 +19,7 @@ A later version is meant to practise on real virtual machines run by [Androx](ht
 ./test.sh                          # every test, with Node's built-in runner; nothing to install
 python3 -m http.server -d web      # then open http://localhost:8000
 node scripts/stamp-sw.js           # after changing anything under web/
+swift scripts/make-images.swift    # macOS: remake the icons from the two images in assets/
 ```
 
 ## Licence

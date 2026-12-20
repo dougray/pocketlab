@@ -64,6 +64,12 @@ expect "module-only package.json allowed" 0 scan-dependencies.sh "$r"
 r="$(mkrepo)"; printf '{"devDependencies": {"x": "1"}}\n' > "$r/package.json"
 expect "package.json with a dependency caught" 1 scan-dependencies.sh "$r"
 
+r="$(mkrepo)"; printf 'PNG\0 bytes 1%s end\n' "::" > "$r/a.png"
+expect "image bytes that look like an address allowed" 0 scan-identifiers.sh "$r"
+
+r="$(mkrepo)"; printf 'PNG\0 %s%s%s\n' "someone" "@" "example.org" > "$r/a.png"
+expect "email inside an image still caught" 1 scan-identifiers.sh "$r"
+
 # --- review findings: scans must not pass silently or miss obvious cases ---
 r="$(mkrepo)"; printf 'addr fd7a:115c:a1e0:%s1\n' ":" > "$r/n.txt"
 expect "ipv6 caught" 1 scan-identifiers.sh "$r"

@@ -8,7 +8,9 @@
 [hidden] { display: none !important; }
 body { margin: 0; padding: env(safe-area-inset-top) 0.75rem 1rem; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, sans-serif; }
 header { display: flex; justify-content: space-between; align-items: center; }
-h1 { font-size: 1.25rem; }
+h1 { margin: 0.75rem 0; line-height: 0; }
+/* the logo is drawn on black, so it sits on its own dark tile in both themes */
+h1 img { width: 170px; height: auto; border-radius: 10px; }
 h2 { font-size: 1.1rem; margin: 0; }
 main { max-width: 46rem; margin: 0 auto; }
 button { min-height: 44px; padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; }
