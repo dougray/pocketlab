@@ -20,3 +20,8 @@ test('text never becomes markup and nothing is fetched from elsewhere', () => {
     if (!name.includes('/sim/') && !name.includes('/lessons/')) assert.doesNotMatch(text, /https?:\/\//, name);
   }
 });
+
+test('the extra keys sit above the command line, clear of the phone keyboard', () => {
+  const html = readFileSync('web/index.html', 'utf8');
+  assert.ok(html.indexOf('id="keys"') < html.indexOf('id="line"'));
+});

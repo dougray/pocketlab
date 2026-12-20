@@ -48,6 +48,7 @@ function menu() {
   $('menu').hidden = false;
   $('lesson').hidden = true;
   $('back').hidden = true;
+  closeSettings();
   document.body.classList.add('home');
   const finished = LESSONS.filter(lesson => data.done[lesson.id]).length;
   $('overall').max = LESSONS.length;
@@ -91,6 +92,7 @@ function open(lesson, { fresh = false } = {}) {
   run = run ?? new LessonRun(lesson, { seed: 1 + Math.floor(Math.random() * 1e9) });
   screen = lesson.screen;
   transcripts = { console: '', laptop: '' };
+  closeSettings();
   document.body.classList.remove('home');
   $('menu').hidden = true;
   $('lesson').hidden = false;
@@ -279,6 +281,11 @@ $('settingsButton').addEventListener('click', () => {
   $('settings').hidden = !$('settings').hidden;
   $('settingsButton').setAttribute('aria-expanded', String(!$('settings').hidden));
 });
+
+function closeSettings() {
+  $('settings').hidden = true;
+  $('settingsButton').setAttribute('aria-expanded', 'false');
+}
 
 showTheme();
 warn(loaded.warning);
