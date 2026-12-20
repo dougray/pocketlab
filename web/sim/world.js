@@ -154,7 +154,7 @@ export class World {
         .filter(n => n.startsWith(part) && (part.startsWith('.') || !n.startsWith('.')))
         .map(n => {
           const isDir = ctx.machine.fs.stat((at === '/' ? '' : at) + '/' + n, ctx.actor).type === 'dir';
-          return before + dir + n.replace(/ /g, '\\ ') + (isDir ? '/' : '');
+          return before + dir + n.replace(/[\\ "'|;&<>*?`$]/g, '\\$&') + (isDir ? '/' : '');
         });
     } catch (e) {
       if (e instanceof SimError) return [];

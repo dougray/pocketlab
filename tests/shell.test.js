@@ -76,3 +76,10 @@ test('a world survives saving and loading', () => {
   const again = World.from(JSON.parse(JSON.stringify(world)));
   assert.equal(again.run('console', 'pwd').out, '/home/learner/kept');
 });
+
+test('tab completion escapes every character the shell treats specially', () => {
+  const { world, con } = setup();
+  con(`touch "odd \\name's"`);
+  const [line] = world.complete('console', 'cat od');
+  assert.equal(con(line).exit, 0, line);
+});

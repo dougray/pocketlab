@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
 // Keeps the whole app for offline use. All files of one version are cached together, so versions never mix.
-const CACHE = 'pocketlab-b109beb73573';
+const CACHE = 'pocketlab-0c6cfe8e6181';
 const FILES = [
   'icon-180.png',
   'icon-192.png',
@@ -34,7 +34,8 @@ const FILES = [
   'style.css',
   'theme.js',
   'ui/app.js',
-  'ui/storage.js'
+  'ui/storage.js',
+  'ui/text.js'
 ];
 
 self.addEventListener('install', event => {
