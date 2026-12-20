@@ -26,6 +26,9 @@ swift scripts/make-images.swift    # macOS: remake the icons from the two images
 
 Free and open-source software under the **GNU Affero General Public License v3.0 only** (AGPL-3.0). See [LICENSE](LICENSE). Anything built from Pocketlab stays free and open source.
 
+**The logo and app icon are not covered by the AGPL.** They are © 2026 dugcanlift, all rights reserved; a modified
+version must use its own artwork. See [NOTICE](NOTICE).
+
 ## Credit
 
 Concept and design by **dugcanlift**, including the idea of a learning app for home labs built on phone clusters. If you build on Pocketlab or its ideas, please keep the notices in `NOTICE` and credit the project (see `CITATION.cff`).
