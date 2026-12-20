@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 dugcanlift
+// The page. Everything typed or printed is set with textContent or value, never as markup.
+import { LessonRun } from '../lessons/engine.js';
+import { LESSONS } from '../lessons/index.js';
+import { loadProgress, saveProgress } from './storage.js';
+
+const $ = id => document.getElementById(id);
+const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+
+let store = null;
+try { store = window.localStorage; } catch { /* storage is blocked; loadProgress says so */ }
+const loaded = loadProgress(store);
+const data = loaded.data;
+
+let run = null;
+let screen = 'console';
+let transcripts;
+let back = 0; // how far Up has gone into history
+let editing = null;
+
+function warn(text) {
+  $('warning').textContent = text;
+  $('warning').hidden = !text;
+}
+
+function save() {
+  if (run) data.runs[run.lesson.id] = run.toJSON();
+  if (!saveProgress(store, data) && !loaded.warning) warn('Progress could not be saved on this phone.');
+}
+
+function menu() {
+  run = null;
+  $('menu').hidden = false;
+  $('lesson').hidden = true;
+  $('back').hidden = true;
+  $('lessons').replaceChildren(...LESSONS.map(lesson => {
+    const done = data.done[lesson.id];
+    const mark = done ? (done.hints ? ' (done, with hints)' : ' (done)') : data.runs[lesson.id] ? ' (started)' : '';
+    const button = make('button', lesson.title + mark);
+    button.type = 'button';
+    button.addEventListener('click', () => open(lesson));
+    const item = document.createElement('li');
+    item.append(button);
+    return item;
+  }));
+}
+
+function open(lesson, { fresh = false } = {}) {
+  run = null;
+  const saved = data.runs[lesson.id];
+  if (saved && !fresh) {
+    try {
+      run = LessonRun.from(saved, lesson);
+      run.task();
+      run.world.prompt('console');
+      run.world.prompt('laptop');
+    } catch {
+      run = null;
+      warn('That lesson’s saved progress could not be read, so it starts again.');
+    }
+  }
+  run = run ?? new LessonRun(lesson, { seed: 1 + Math.floor(Math.random() * 1e9) });
+  screen = lesson.screen;
+  transcripts = { console: '', laptop: '' };
+  $('menu').hidden = true;
+  $('lesson').hidden = false;
+  $('back').hidden = false;
+  $('hint').hidden = true;
+  $('visitResult').hidden = true;
+  $('wrong').hidden = true;
+  $('answer').value = '';
+  $('input').value = '';
+  $('input').type = 'text';
+  save();
+  show();
+  window.scrollTo(0, 0);
+}
+
+function show() {
+  const total = run.lesson.steps.length;
+  $('title').textContent = run.lesson.title;
+  $('count').textContent = run.done ? 'Finished' : `Step ${run.step + 1} of ${total}`;
+  $('why').textContent = run.why;
+  $('why').hidden = !run.why;
+  $('task').textContent = run.done
+    ? `Lesson complete${run.hintsUsed ? ', with some hints' : ' without any hints'}. Well done.`
+    : run.task();
+  $('question').hidden = !run.asking;
+  $('ask').textContent = run.question();
+  $('hintButton').hidden = run.done;
+  const index = LESSONS.indexOf(run.lesson);
+  $('next').hidden = !run.done || index === LESSONS.length - 1;
+  for (const name of ['console', 'laptop']) $(name).setAttribute('aria-pressed', String(name === screen));
+  $('output').textContent = transcripts[screen];
+  $('output').scrollTop = $('output').scrollHeight;
+  $('prompt').textContent = run.world.prompt(screen) || '>';
+}
+
+function progressed() {
+  if (run.done && !data.done[run.lesson.id]) data.done[run.lesson.id] = { hints: run.hintsUsed > 0 };
+  $('hint').hidden = true;
+}
+
+function print(text) {
+  transcripts[screen] = (transcripts[screen] + text + '\n').slice(-20000);
+}
+
+function send(line) {
+  const session = run.world.session(screen);
+  const answering = session.pending;
+  const prompt = run.world.prompt(screen) || transcripts[screen].split('\n').filter(Boolean).pop() || '';
+  const result = run.world.run(screen, line);
+  if (answering) {
+    if (!answering.secret) transcripts[screen] = transcripts[screen].replace(/\n$/, ' ' + line + '\n');
+  } else {
+    print(prompt + line);
+  }
+  if (result.clear) transcripts[screen] = '';
+  if (result.out) print(result.out);
+  $('input').type = result.secret ? 'password' : 'text';
+  back = 0;
+  if (run.after()) progressed();
+  if (result.edit) openEditor(result.edit);
+  save();
+  show();
+}
+
+function openEditor({ path, text }) {
+  editing = path;
+  $('editorName').textContent = 'nano: ' + path;
+  $('editorText').value = text;
+  $('editorMessage').textContent = '';
+  $('editor').hidden = false;
+  $('editorText').focus();
+}
+
+function key(name) {
+  const input = $('input');
+  if (name === 'Tab') {
+    if (input.type === 'password') return;
+    const found = run.world.complete(screen, input.value);
+    if (found.length === 1) input.value = found[0] + (found[0].endsWith('/') ? '' : ' ');
+    else if (found.length > 1) {
+      print(found.map(f => f.split(' ').pop()).join('  '));
+      show();
+    }
+  } else if (name === 'Up') {
+    const { history } = run.world.session(screen);
+    if (!history.length || input.type === 'password') return;
+    back = Math.min(back + 1, history.length);
+    input.value = history[history.length - back];
+  } else {
+    const at = input.selectionStart ?? input.value.length;
+    input.value = input.value.slice(0, at) + name + input.value.slice(input.selectionEnd ?? at);
+    input.setSelectionRange(at + 1, at + 1);
+  }
+  input.focus();
+}
+
+$('keys').replaceChildren(...['Tab', 'Up', '/', '-', '.', '~', '|', '>'].map(name => {
+  const button = make('button', name);
+  button.type = 'button';
+  // keep the phone keyboard open
+  button.addEventListener('pointerdown', event => event.preventDefault());
+  button.addEventListener('click', () => key(name));
+  return button;
+}));
+
+$('line').addEventListener('submit', event => {
+  event.preventDefault();
+  const line = $('input').value;
+  $('input').value = '';
+  send(line);
+});
+$('input').addEventListener('keydown', event => {
+  if (event.key === 'Tab' && $('input').value) { event.preventDefault(); key('Tab'); }
+  if (event.key === 'ArrowUp') { event.preventDefault(); key('Up'); }
+});
+$('question').addEventListener('submit', event => {
+  event.preventDefault();
+  const right = run.answer($('answer').value);
+  $('wrong').hidden = right;
+  if (right) {
+    $('answer').value = '';
+    progressed();
+  }
+  save();
+  show();
+});
+$('hintButton').addEventListener('click', () => {
+  if ($('hint').hidden) run.hintsUsed += 1;
+  $('hint').textContent = run.hint();
+  $('hint').hidden = false;
+  save();
+});
+$('restart').addEventListener('click', () => {
+  if (window.confirm('Start this lesson again from the beginning?')) open(run.lesson, { fresh: true });
+});
+$('next').addEventListener('click', () => open(LESSONS[LESSONS.indexOf(run.lesson) + 1]));
+$('back').addEventListener('click', menu);
+for (const name of ['console', 'laptop']) {
+  $(name).addEventListener('click', () => {
+    screen = name;
+    back = 0;
+    $('input').value = '';
+    $('input').type = run.world.session(screen).pending?.secret ? 'password' : 'text';
+    show();
+  });
+}
+$('visit').addEventListener('click', () => {
+  const got = run.world.visit();
+  const why = {
+    timeout: 'The browser waits, then gives up: the connection timed out.',
+    refused: 'The browser says: connection refused.',
+    forbidden: 'The page says: 403 Forbidden.',
+    missing: 'The page says: 404 Not Found.',
+  };
+  $('visitResult').textContent = got.ok ? 'The laptop’s browser shows:\n' + got.body.replace(/<[^>]*>/g, '') : why[got.reason];
+  $('visitResult').hidden = false;
+});
+$('editorSave').addEventListener('click', () => {
+  const result = run.world.save(screen, editing, $('editorText').value);
+  $('editorMessage').textContent = result.exit ? result.out : 'Saved.';
+  if (run.after()) progressed();
+  save();
+  show();
+});
+$('editorClose').addEventListener('click', () => {
+  $('editor').hidden = true;
+  $('input').focus();
+});
+
+warn(loaded.warning);
+menu();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

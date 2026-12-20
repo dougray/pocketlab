@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 dugcanlift
+// Keeps the whole app for offline use. All files of one version are cached together, so versions never mix.
+const CACHE = 'pocketlab-cf6f779a98be';
+const FILES = [
+  'icon-180.png',
+  'icon.svg',
+  'index.html',
+  'lessons/checks.js',
+  'lessons/engine.js',
+  'lessons/index.js',
+  'lessons/lesson1.js',
+  'lessons/lesson2.js',
+  'lessons/lesson3.js',
+  'lessons/lesson4.js',
+  'lessons/lesson5.js',
+  'lessons/lesson6.js',
+  'lessons/lesson7.js',
+  'lessons/lesson8.js',
+  'lessons/lesson9.js',
+  'manifest.webmanifest',
+  'sim/commands/files.js',
+  'sim/commands/net.js',
+  'sim/commands/packages.js',
+  'sim/commands/services.js',
+  'sim/commands/ssh.js',
+  'sim/commands/users.js',
+  'sim/fs.js',
+  'sim/shell.js',
+  'sim/users.js',
+  'sim/world.js',
+  'style.css',
+  'ui/app.js',
+  'ui/storage.js'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE)
+    .then(cache => cache.addAll(['./', ...FILES].map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('pocketlab-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(caches.open(CACHE)
+    .then(cache => cache.match(event.request, { ignoreSearch: true }))
+    .then(hit => hit ?? fetch(event.request)));
+});
