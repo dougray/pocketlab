@@ -10,8 +10,26 @@ function sudo(ctx, args) {
   if (!args.length) return no('usage: sudo COMMAND');
   if (args[0].startsWith('-')) return no('Pocketlab does not pretend that yet: sudo ' + args[0], 2);
   if (!ctx.machine.users.canSudo(ctx.session.user)) return no(`${ctx.session.user} is not in the sudoers file.`);
-  // the pretend server, like Raspberry Pi OS, does not ask for a password again
-  return execute({ ...ctx, actor: ctx.machine.users.actor('root'), sudo: true }, args);
+  if (['cd', 'exit', 'logout', 'history'].includes(args[0])) return no(`sudo: ${args[0]}: command not found`);
+  const elevated = () => execute({ ...ctx, actor: ctx.machine.users.actor('root') }, args);
+  // As on Raspberry Pi OS: the first account is not asked, anyone added later gives their own password.
+  const { user } = ctx.session;
+  if (ctx.machine !== ctx.world.server || user === 'learner' || user === 'root' || ctx.session.sudoOk) return elevated();
+  const ask = tries => ({
+    ...ctx.ask(`[sudo] password for ${user}: `, { secret: true }, typed => {
+      if (ctx.machine.users.checkPassword(user, typed)) {
+        ctx.session.sudoOk = true;
+        const result = ctx.world.guard(elevated);
+        if (!ctx.session.pending) ctx.world.record(ctx.screen, ctx.session, ctx.line, result);
+        return result;
+      }
+      if (tries <= 1) return no('sudo: 3 incorrect password attempts');
+      const again = ask(tries - 1);
+      return { ...again, out: 'Sorry, try again.\n' + again.out };
+    }),
+    waiting: true,
+  });
+  return ask(3);
 }
 
 function newPassword(ctx, name, done) {
@@ -26,7 +44,12 @@ function newPassword(ctx, name, done) {
 function adduser(ctx, args) {
   const blocked = needRoot(ctx, 'adduser: Only root may add a user or group to the system.');
   if (blocked) return blocked;
-  const [name] = options('adduser', args).rest;
+  const [name, group] = options('adduser', args).rest;
+  if (name && group) {
+    if (!ctx.machine.users.has(name)) return no(`adduser: The user '${name}' does not exist.`);
+    ctx.machine.users.addToGroup(name, group);
+    return ok(`Adding user '${name}' to group '${group}' ...`);
+  }
   if (!name || !validName(name)) return no('adduser: give a name in small letters, digits, - or _');
   const { users, fs } = ctx.machine;
   if (users.has(name)) return no(`adduser: The user '${name}' already exists.`);
@@ -70,9 +93,9 @@ function usermod(ctx, args) {
 }
 
 function passwd(ctx, args) {
-  const name = args[0] ?? ctx.session.user;
+  const name = args[0] ?? ctx.actor.name;
   if (!ctx.machine.users.has(name)) return no(`passwd: user '${name}' does not exist`);
-  if (name !== ctx.session.user && ctx.actor.name !== 'root') return no(`passwd: You may not view or modify password information for ${name}.`);
+  if (name !== ctx.actor.name && ctx.actor.name !== 'root') return no(`passwd: You may not view or modify password information for ${name}.`);
   return newPassword(ctx, name, () => ok('passwd: password updated successfully'));
 }
 

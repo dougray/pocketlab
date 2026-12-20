@@ -71,7 +71,7 @@ function open(lesson, { fresh = false } = {}) {
   $('wrong').hidden = true;
   $('answer').value = '';
   $('input').value = '';
-  $('input').type = 'text';
+  $('input').classList.remove('secret');
   save();
   show();
   window.scrollTo(0, 0);
@@ -118,7 +118,7 @@ function send(line) {
   }
   if (result.clear) transcripts[screen] = '';
   if (result.out) print(result.out);
-  $('input').type = result.secret ? 'password' : 'text';
+  $('input').classList.toggle('secret', Boolean(result.secret));
   back = 0;
   if (run.after()) progressed();
   if (result.edit) openEditor(result.edit);
@@ -138,7 +138,7 @@ function openEditor({ path, text }) {
 function key(name) {
   const input = $('input');
   if (name === 'Tab') {
-    if (input.type === 'password') return;
+    if (input.classList.contains('secret')) return;
     const found = run.world.complete(screen, input.value);
     if (found.length === 1) input.value = found[0] + (found[0].endsWith('/') ? '' : ' ');
     else if (found.length > 1) {
@@ -147,7 +147,7 @@ function key(name) {
     }
   } else if (name === 'Up') {
     const { history } = run.world.session(screen);
-    if (!history.length || input.type === 'password') return;
+    if (!history.length || input.classList.contains('secret')) return;
     back = Math.min(back + 1, history.length);
     input.value = history[history.length - back];
   } else {
@@ -204,7 +204,7 @@ for (const name of ['console', 'laptop']) {
     screen = name;
     back = 0;
     $('input').value = '';
-    $('input').type = run.world.session(screen).pending?.secret ? 'password' : 'text';
+    $('input').classList.toggle('secret', Boolean(run.world.session(screen).pending?.secret));
     show();
   });
 }
@@ -233,4 +233,10 @@ $('editorClose').addEventListener('click', () => {
 
 warn(loaded.warning);
 menu();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // a new version has taken over: reload once so this visit already shows it (progress is saved)
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+  }
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

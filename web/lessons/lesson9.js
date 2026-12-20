@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
-import { PAGE, PEOPLE, ROOT, WORDS, account, allows, mode, prepare } from './checks.js';
+import { PAGE, PEOPLE, ROOT, WORDS, account, allows, prepare, webCanRead } from './checks.js';
 
 export default {
   id: 'lesson9',
@@ -26,7 +26,7 @@ export default {
       check: world => world.log.some(e => e.machine === 'laptop' && /^curl\b/.test(e.line.trim())),
     },
     {
-      task: () => 'Something is wrong on the server. Get the web service running. (Use its own screen, or log in from the laptop.)',
+      task: () => 'Something is wrong on the server. Get the web service running. (Use its own screen, or log in from the laptop as learner; the password is pocket.)',
       hint: () => 'Ask systemctl for the status of nginx, then start it.',
       why: '"Connection refused" usually means nothing is listening.',
       check: world => Boolean(world.server.services.nginx?.active),
@@ -35,7 +35,7 @@ export default {
       task: () => 'Make sure the web server is allowed to read the page it serves.',
       hint: () => 'Look at the page\'s permissions with the long listing. The web server is "everyone else", so it needs the read bit.',
       why: '"403 Forbidden" often means file permissions.',
-      check: world => (mode(world.server, PAGE) & 0o004) !== 0,
+      check: world => webCanRead(world.server, PAGE),
     },
     {
       task: () => 'Let visitors reach the site through the firewall.',

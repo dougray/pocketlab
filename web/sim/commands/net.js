@@ -30,7 +30,8 @@ function curl(ctx, args) {
   const { rest } = options('curl', args, { s: 'silent' });
   const url = /^(?:http:\/\/)?([A-Za-z0-9.-]+)(?::(\d{1,5}))?(\/.*)?$/.exec(rest[0] ?? '');
   if (!url) return no("curl: try 'curl http://HOST/'", 3);
-  const [, host, givenPort, path] = url;
+  const [, typedHost, givenPort, path] = url;
+  const host = typedHost.toLowerCase();
   const { server } = ctx.world;
   const local = host === 'localhost' || host === '127.0.0.1';
   let target = local ? ctx.machine : null;

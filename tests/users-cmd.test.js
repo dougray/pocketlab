@@ -16,7 +16,7 @@ test('root-only work needs sudo, and sudo needs the sudo group', () => {
   con('exit');
   con('sudo usermod -aG sudo zed');
   con('su zed', 'pw-one');
-  assert.equal(con('sudo whoami').out, 'root');
+  assert.equal(con('sudo whoami', 'pw-one').out, 'root');
 });
 
 test('mismatched passwords create no user', () => {

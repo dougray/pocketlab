@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
-// Pretend accounts. Nothing here is real security: the point is only that a typed password is never stored.
+// Pretend accounts. Nothing here is real security; the page tells learners never to use a real password.
 
-// FNV-1a: a small one-way token, so a saved lesson never holds what the learner typed.
+// FNV-1a: a small token so a saved lesson does not hold the typed text. It is short and could be guessed back.
 function token(name, typed) {
   let hash = 0x811c9dc5;
   for (const ch of name + '\n' + typed) hash = Math.imul(hash ^ ch.codePointAt(0), 0x01000193) >>> 0;

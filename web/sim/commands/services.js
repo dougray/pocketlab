@@ -21,6 +21,7 @@ export function startService(machine, name) {
   if (name === 'nginx') service.port = Number(setting(machine, '/etc/nginx/nginx.conf', /^\s*listen\s+(\d{1,5})\s*;/m, 80));
   if (name === 'ssh') {
     service.port = 22;
+    service.rootLogin = setting(machine, '/etc/ssh/sshd_config', /^\s*PermitRootLogin\s+(\S+)\s*$/m, 'no') === 'yes';
     service.passwords = setting(machine, '/etc/ssh/sshd_config', /^\s*PasswordAuthentication\s+(yes|no)\s*$/m, 'yes') === 'yes';
   }
   service.active = true;
