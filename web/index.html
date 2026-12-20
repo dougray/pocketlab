@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Copyright (C) 2026 dugcanlift -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pocketlab</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script type="module" src="ui/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Pocketlab</h1>
+  <button id="back" type="button" hidden>Lessons</button>
+</header>
+<p id="warning" class="warning" role="status" hidden></p>
+
+<main id="menu">
+  <p>Set up a Linux server, step by step. Everything here is pretend, so nothing can break. Never type a real password.</p>
+  <ol id="lessons"></ol>
+  <p class="small">Progress is kept only in this browser. Clearing browser data erases it. Free software (AGPL-3.0), by dugcanlift.</p>
+</main>
+
+<main id="lesson" hidden>
+  <section class="task" aria-live="polite">
+    <h2 id="title"></h2>
+    <p id="count" class="small"></p>
+    <p id="why" class="why" hidden></p>
+    <p id="task"></p>
+    <p id="hint" class="hint" hidden></p>
+    <form id="question" hidden>
+      <label for="answer" id="ask"></label>
+      <input id="answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button>Answer</button>
+      <p id="wrong" class="warning" hidden>Not quite. Look again and try once more.</p>
+    </form>
+    <div class="row">
+      <button id="hintButton" type="button">Hint</button>
+      <button id="restart" type="button">Start over</button>
+      <button id="next" type="button" hidden>Next lesson</button>
+    </div>
+  </section>
+
+  <div class="row screens">
+    <button id="console" type="button">Server's screen</button>
+    <button id="laptop" type="button">Laptop</button>
+    <button id="visit" type="button">Visit from laptop</button>
+  </div>
+  <p id="visitResult" class="visit" hidden></p>
+
+  <section class="terminal">
+    <pre id="output" aria-live="polite"></pre>
+    <form id="line">
+      <label id="prompt" for="input"></label>
+      <input id="input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+    </form>
+    <div class="keys" id="keys"></div>
+  </section>
+</main>
+
+<div id="editor" hidden>
+  <p id="editorName"></p>
+  <textarea id="editorText" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="File contents"></textarea>
+  <div class="row">
+    <button id="editorSave" type="button">Save</button>
+    <button id="editorClose" type="button">Close</button>
+  </div>
+  <p id="editorMessage" role="status"></p>
+</div>
+</body>
+</html>
