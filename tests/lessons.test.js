@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 dugcanlift
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { LessonRun } from '../web/lessons/engine.js';
+import { LESSONS } from '../web/lessons/index.js';
+import { solutions } from './solutions.js';
+
+function play(run, actions) {
+  for (const [kind, a, b, c] of actions) {
+    if (kind === 'answer') assert.ok(run.answer(a), `answer ${a} was refused at step ${run.step}`);
+    else if (kind === 'save') assert.equal(run.world.save(a, b, c).exit, 0);
+    else run.world.run(kind, a);
+    run.after();
+  }
+}
+
+test('there are nine lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 9);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 9);
+  assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
+});
+
+for (const lesson of LESSONS) {
+  test(`${lesson.id}: a correct run finishes it, for many seeds`, () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const run = new LessonRun(lesson, { seed });
+      play(run, solutions[lesson.id](run.vars));
+      assert.ok(run.done, `seed ${seed} stopped at step ${run.step}`);
+    }
+  });
+
+  test(`${lesson.id}: doing nothing does nothing`, () => {
+    const run = new LessonRun(lesson, { seed: 3 });
+    run.after();
+    assert.equal(run.step, 0);
+    assert.ok(!run.done);
+    assert.ok(!run.asking);
+  });
+
+  test(`${lesson.id}: no task or hint gives a whole command away`, () => {
+    const run = new LessonRun(lesson, { seed: 5 });
+    const lines = solutions[lesson.id](run.vars).filter(([kind, line]) =>
+      (kind === 'console' || kind === 'laptop') && run.world.commands.has(line.split(' ')[0])).map(([, line]) => line);
+    const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const step of lesson.steps) {
+      const text = `${step.task(run.vars)} ${step.hint(run.vars)}`;
+      for (const line of lines) assert.doesNotMatch(text, new RegExp(`(^|[^\\w-])${escape(line)}($|[^\\w-])`), `${line} in: ${text}`);
+    }
+  });
+
+  test(`${lesson.id}: progress survives saving`, () => {
+    const run = new LessonRun(lesson, { seed: 2 });
+    const actions = solutions[lesson.id](run.vars);
+    // cut where no command is waiting for an answer
+    let cut = Math.floor(actions.length / 2);
+    play(run, actions.slice(0, cut));
+    while (run.world.session('console').pending || run.world.session('laptop').pending) play(run, [actions[cut++]]);
+    const again = LessonRun.from(JSON.parse(JSON.stringify(run)), lesson);
+    play(again, actions.slice(cut));
+    assert.ok(again.done);
+  });
+}
+
+test('names differ between attempts', () => {
+  const names = new Set();
+  for (let seed = 1; seed <= 20; seed++) names.add(new LessonRun(LESSONS[2], { seed }).vars.name);
+  assert.ok(names.size > 3);
+});
+
+test('work done early counts when its step is reached', () => {
+  const run = new LessonRun(LESSONS[4], { seed: 1 });
+  run.world.run('console', 'sudo apt update');
+  run.world.run('console', 'sudo apt install -y nginx');
+  run.world.run('console', 'curl localhost');
+  run.after();
+  assert.ok(run.asking);
+});
+
+test('lesson 9 is not done while any one fault remains', () => {
+  const lesson = LESSONS[8];
+  const fixes = run => ['sudo systemctl start nginx', 'sudo chmod 644 /var/www/html/index.html', `sudo ufw allow ${run.vars.port}`];
+  for (let left = 0; left < 3; left++) {
+    const run = new LessonRun(lesson, { seed: 4 });
+    run.world.run('laptop', `curl pocket:${run.vars.port}`);
+    fixes(run).forEach((line, i) => { if (i !== left) run.world.run('console', line); run.after(); });
+    run.world.run('laptop', `curl pocket:${run.vars.port}`);
+    run.after();
+    assert.ok(!run.done, `done with fault ${left} still there`);
+  }
+});
+
+test('a lock-out is explained and can be undone from the server itself', () => {
+  const lesson = LESSONS[7];
+  const run = new LessonRun(lesson, { seed: 1 });
+  run.world.run('console', 'sudo apt install -y ufw');
+  run.world.run('console', 'sudo ufw enable');
+  run.world.run('console', 'y');
+  run.after();
+  assert.match(run.hint(), /server's own screen/);
+  run.world.run('console', 'sudo ufw allow ssh');
+  assert.doesNotMatch(run.hint(), /locked out/);
+});
