@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
-<!-- Copyright (C) 2026 dugcanlift -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
-  <rect width="180" height="180" fill="#0c0d10"/>
-  <path d="M42 55 80 88 42 121M95 125h43" fill="none" stroke="#8fd18f" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
