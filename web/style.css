@@ -14,6 +14,8 @@ main { max-width: 46rem; margin: 0 auto; }
 button { min-height: 44px; padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; }
 button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 input, textarea { font: 16px/1.4 ui-monospace, Menlo, monospace; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem; }
+/* dots for passwords without a password field, so phones do not offer to save pretend ones */
+.secret { -webkit-text-security: disc; }
 #lessons { padding-left: 1.5rem; }
 #lessons li { margin-bottom: 0.4rem; }
 #lessons button { width: 100%; text-align: left; }

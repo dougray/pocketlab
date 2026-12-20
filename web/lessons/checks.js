@@ -34,3 +34,12 @@ export const choice = (question, options, right) => ({
 
 export const PEOPLE = ['ada', 'linus', 'grace', 'alan', 'radia', 'ken', 'barbara', 'dennis'];
 export const WORDS = ['otter', 'maple', 'comet', 'harbor', 'pepper', 'quartz', 'willow', 'ember'];
+
+export function webCanRead(machine, path) {
+  try {
+    machine.fs.read(path, { name: 'www-data', groups: ['www-data'] });
+    return true;
+  } catch {
+    return false;
+  }
+}

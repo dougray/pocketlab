@@ -12,7 +12,7 @@ function target(ctx, name, args) {
   const m = /^(?:([a-z_][a-z0-9_-]*)@)?([A-Za-z0-9.-]+)$/.exec(where ?? '');
   if (!m) return { error: no(`usage: ${name} USER@HOST`, 255) };
   const user = m[1] ?? ctx.session.user;
-  const host = m[2];
+  const host = m[2].toLowerCase();
   const { server } = ctx.world;
   if (host !== server.hostname && host !== server.address) {
     return { error: no(`ssh: Could not resolve hostname ${host}: Name or service not known`, 255) };
@@ -58,6 +58,8 @@ function password(ctx, user, host, then, tries = 3) {
 
 function login(ctx, user) {
   const { server } = ctx.world;
+  if (!server.services.ssh?.active) return no(`ssh: connect to host ${server.hostname} port 22: Connection refused`, 255);
+  if (user === 'root' && !server.services.ssh.rootLogin) return no(`root@${server.hostname}: Permission denied (publickey,password).`, 255);
   const stack = ctx.world.screens[ctx.screen];
   if (stack.length >= 8) return no('ssh: too many logins inside logins', 255);
   stack.push({ machine: 'server', user, cwd: server.users.home(user), history: [] });
@@ -69,6 +71,7 @@ function ssh(ctx, args) {
   if (t.error) return t.error;
   return trusted(ctx, t.host, () => {
     const { server } = ctx.world;
+    if (!server.services.ssh?.active) return no(`ssh: connect to host ${t.host} port 22: Connection refused`, 255);
     if (hasKey(ctx, t.user) && server.users.has(t.user)) return login(ctx, t.user);
     if (!server.services.ssh.passwords) return no(`${t.user}@${t.host}: Permission denied (publickey).`, 255);
     return password(ctx, t.user, t.host, () => login(ctx, t.user));
@@ -99,6 +102,7 @@ function copyId(ctx, args) {
   if (t.error) return t.error;
   return trusted(ctx, t.host, () => {
     const { server } = ctx.world;
+    if (!server.services.ssh?.active) return no(`ssh: connect to host ${t.host} port 22: Connection refused`, 255);
     if (hasKey(ctx, t.user)) return ok('All keys were skipped because they already exist on the remote system.');
     if (!server.services.ssh.passwords) return no(`${t.user}@${t.host}: Permission denied (publickey).`, 255);
     return password(ctx, t.user, t.host, () => {

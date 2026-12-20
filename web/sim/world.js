@@ -19,6 +19,7 @@ function machine(hostname, address, user, password) {
   const fs = new FileSystem();
   const accounts = new Users();
   accounts.add(user);
+  accounts.add('www-data'); // the account web servers run as, present on every Debian
   accounts.setPassword(user, password);
   for (const dir of ['/etc', '/home', '/root', '/tmp', '/var', '/var/www', '/var/log']) fs.mkdir(dir, ROOT, dir === '/root' ? 0o700 : 0o755);
   fs.chmod('/tmp', 0o777, ROOT);
@@ -71,26 +72,35 @@ export class World {
     const pending = session.pending;
     if (pending) {
       session.pending = null;
-      const result = pending.then(line);
+      const result = this.guard(() => pending.then(line));
       if (!pending.secret) this.record(screen, session, line, result);
       return result;
     }
-    let result;
-    try {
+    const result = this.guard(() => {
       const { words, redirect } = tokenize(line.slice(0, 1000));
       if (!words.length && !redirect) return ok();
       session.history.push(line);
       if (session.history.length > 100) session.history.shift();
       const ctx = this.context(screen);
-      result = words.length ? execute(ctx, words) : ok();
-      if (redirect) result = this.redirect(ctx, result, redirect);
-    } catch (e) {
-      if (e instanceof Unknown) result = no(e.message, e.exit);
-      else if (e instanceof SimError) result = no('bash: ' + e.message);
-      else throw e;
-    }
-    this.record(screen, session, line, result);
+      ctx.line = line;
+      let done = words.length ? execute(ctx, words) : ok();
+      // a command that is still asking something has no output to put in a file yet
+      if (redirect && !session.pending) done = this.redirect(ctx, done, redirect);
+      return done;
+    });
+    if (!result.waiting) this.record(screen, session, line, result);
     return result;
+  }
+
+  // Anything Linux would report as an error is reported, never thrown at the page.
+  guard(action) {
+    try {
+      return action();
+    } catch (e) {
+      if (e instanceof Unknown) return no(e.message, e.exit);
+      if (e instanceof SimError) return no('bash: ' + e.message);
+      throw e;
+    }
   }
 
   redirect(ctx, result, { append, target }) {
