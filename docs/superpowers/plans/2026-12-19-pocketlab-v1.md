@@ -19,7 +19,7 @@
 - Nothing typed or saved leaves the phone. Typed passwords are never stored verbatim.
 - Pretend hosts: server `pocket`, laptop `laptop`. Pretend addresses only from `192.0.2.0/24`, plus `127.0.0.1` and `0.0.0.0`.
 - Unknown command or option prints exactly `Pocketlab does not pretend that yet: <what>`, exit 127 (command) or 2 (option).
-- Debian wording and paths. Commits as `dugcanlift <7993438+dougray@users.noreply.github.com>`.
+- Debian wording and paths. Commits as `dugcanlift` with the GitHub noreply address.
 - Nothing is pushed until dugcanlift asks; every GitHub push is scrubbed first.
 
 ## Review Focus
