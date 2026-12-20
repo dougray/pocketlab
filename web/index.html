@@ -8,22 +8,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#05070d">
 <title>Pocketlab</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <script type="module" src="ui/app.js"></script>
 </head>
-<body>
+<body class="home">
 <header>
   <h1><img src="logo.png" alt="Pocketlab" width="720" height="305"></h1>
-  <button id="back" type="button" hidden>Lessons</button>
+  <div class="actions">
+    <button id="back" type="button" hidden>Lessons</button>
+    <button id="settingsButton" type="button" aria-expanded="false" aria-controls="settings">Settings</button>
+  </div>
 </header>
+<section id="settings" hidden>
+  <h2>Settings</h2>
+  <p id="themeLabel">Appearance</p>
+  <div class="row" role="group" aria-labelledby="themeLabel">
+    <button type="button" data-choice="light">Light</button>
+    <button type="button" data-choice="dark">Dark</button>
+    <button type="button" data-choice="system">Match phone</button>
+  </div>
+</section>
 <p id="warning" class="warning" role="status" hidden></p>
 
 <main id="menu">
-  <p>Set up a Linux server, step by step. Everything here is pretend, so nothing can break. Never type a real password.</p>
+  <p class="lead">Set up a Linux server, step by step.</p>
+  <p class="small">Everything here is pretend, so nothing can break. Never type a real password.</p>
+  <div class="overall">
+    <progress id="overall" max="9" value="0" aria-labelledby="overallText"></progress>
+    <p id="overallText" class="small"></p>
+  </div>
   <ol id="lessons"></ol>
   <p class="small">Progress is kept only in this browser. Clearing browser data erases it. Free software (AGPL-3.0), by dugcanlift.</p>
 </main>
@@ -32,6 +51,7 @@
   <section class="task" aria-live="polite">
     <h2 id="title"></h2>
     <p id="count" class="small"></p>
+    <progress id="steps" max="1" value="0" aria-labelledby="count"></progress>
     <p id="why" class="why" hidden></p>
     <p id="task"></p>
     <p id="hint" class="hint" hidden></p>
@@ -56,6 +76,7 @@
   <p id="visitResult" class="visit" hidden></p>
 
   <section class="terminal">
+    <p class="bar"><span class="dot"></span><span id="machine"></span></p>
     <pre id="output" aria-live="polite"></pre>
     <form id="line">
       <label id="prompt" for="input"></label>

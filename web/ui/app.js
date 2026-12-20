@@ -13,6 +13,19 @@ try { store = window.localStorage; } catch { /* storage is blocked; loadProgress
 const loaded = loadProgress(store);
 const data = loaded.data;
 
+// one line under each title on the lesson list
+const ABOUT = {
+  lesson1: 'Find your way: pwd, ls, cd, cat',
+  lesson2: 'Make, copy, rename and remove',
+  lesson3: 'Who you are, and acting as root',
+  lesson4: 'Who may read, write and run',
+  lesson5: 'Get a web server with apt',
+  lesson6: 'Start, stop, enable and read logs',
+  lesson7: 'SSH, keys and no more passwords',
+  lesson8: 'Publish a page behind a firewall',
+  lesson9: 'Three faults. Find and fix them',
+};
+
 let run = null;
 let screen = 'console';
 let transcripts;
@@ -34,11 +47,25 @@ function menu() {
   $('menu').hidden = false;
   $('lesson').hidden = true;
   $('back').hidden = true;
-  $('lessons').replaceChildren(...LESSONS.map(lesson => {
+  document.body.classList.add('home');
+  const finished = LESSONS.filter(lesson => data.done[lesson.id]).length;
+  $('overall').max = LESSONS.length;
+  $('overall').value = finished;
+  $('overallText').textContent = `${finished} of ${LESSONS.length} lessons done`;
+  $('lessons').replaceChildren(...LESSONS.map((lesson, i) => {
     const done = data.done[lesson.id];
-    const mark = done ? (done.hints ? ' (done, with hints)' : ' (done)') : data.runs[lesson.id] ? ' (started)' : '';
-    const button = make('button', lesson.title + mark);
+    const state = done ? 'done' : data.runs[lesson.id] ? 'started' : 'new';
+    const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'card ' + state;
+    const words = make('span', '');
+    words.className = 'words';
+    words.append(make('strong', lesson.title), make('small', ABOUT[lesson.id]));
+    const number = make('span', done ? '✓' : String(i + 1));
+    number.className = 'number';
+    const mark = make('span', done ? (done.hints ? 'done, with hints' : 'done') : state === 'started' ? 'started' : '');
+    mark.className = 'mark';
+    button.append(number, words, mark);
     button.addEventListener('click', () => open(lesson));
     const item = document.createElement('li');
     item.append(button);
@@ -63,6 +90,7 @@ function open(lesson, { fresh = false } = {}) {
   run = run ?? new LessonRun(lesson, { seed: 1 + Math.floor(Math.random() * 1e9) });
   screen = lesson.screen;
   transcripts = { console: '', laptop: '' };
+  document.body.classList.remove('home');
   $('menu').hidden = true;
   $('lesson').hidden = false;
   $('back').hidden = false;
@@ -81,6 +109,10 @@ function show() {
   const total = run.lesson.steps.length;
   $('title').textContent = run.lesson.title;
   $('count').textContent = run.done ? 'Finished' : `Step ${run.step + 1} of ${total}`;
+  $('steps').max = total;
+  $('steps').value = run.step;
+  $('lesson').classList.toggle('finished', run.done);
+  $('machine').textContent = run.world.session(screen).machine === 'server' ? 'pocket · the server' : 'laptop · your computer';
   $('why').textContent = run.why;
   $('why').hidden = !run.why;
   $('task').textContent = run.done
@@ -231,6 +263,23 @@ $('editorClose').addEventListener('click', () => {
   $('input').focus();
 });
 
+function showTheme() {
+  for (const button of $('settings').querySelectorAll('[data-choice]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.choice === window.pocketlabTheme.get()));
+  }
+}
+for (const button of $('settings').querySelectorAll('[data-choice]')) {
+  button.addEventListener('click', () => {
+    window.pocketlabTheme.set(button.dataset.choice);
+    showTheme();
+  });
+}
+$('settingsButton').addEventListener('click', () => {
+  $('settings').hidden = !$('settings').hidden;
+  $('settingsButton').setAttribute('aria-expanded', String(!$('settings').hidden));
+});
+
+showTheme();
 warn(loaded.warning);
 menu();
 if ('serviceWorker' in navigator) {
