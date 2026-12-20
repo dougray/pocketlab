@@ -28,7 +28,7 @@ h1 img { width: 132px; height: auto; border-radius: 12px; border: 1px solid var(
 .actions { display: flex; gap: 0.5rem; }
 .home header { flex-direction: column; }
 .home .actions { align-self: flex-end; margin-bottom: 0.5rem; }
-.home h1 { order: -1; }
+.home h1 { order: -1; align-self: stretch; text-align: center; }
 #settings { max-width: 46rem; margin: 0 auto 0.75rem; padding: 0.75rem; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 #settings p { margin: 0.5rem 0 0; }
 .home h1 img { width: min(100%, 360px); border-color: var(--accent-2); box-shadow: 0 0 32px var(--glow); }
@@ -78,7 +78,7 @@ progress::-moz-progress-bar { background: var(--accent-2); }
 #input { flex: 1 1 10rem; min-width: 0; background: #04060b; color: #fff; border-color: #2a4a85; }
 /* dots for passwords without a password field, so phones do not offer to save pretend ones */
 .secret { -webkit-text-security: disc; }
-.keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.25rem; margin-top: 0.6rem; }
+.keys { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.25rem; margin: 0.6rem 0; }
 .keys button { padding: 0; background: #0f1930; color: #cfe4ff; border-color: #2a4a85; }
 #editor { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) 0.75rem 0.75rem; }
 #editorText { flex: 1; width: 100%; resize: none; }
