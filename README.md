@@ -1,8 +1,23 @@
 # Pocketlab
 
-A learning app for home labbing: it helps people learn about servers, Linux, virtual machines and containers by running real things on old phones, using [Androx](../androx) as the cluster underneath.
+Learn to set up a basic Linux server, on an old phone. Nine short lessons: looking around, files, users and `sudo`,
+permissions, installing software, services, SSH, serving a page behind a firewall, and break-and-fix.
 
-Status: not started. Androx comes first; Pocketlab will be designed once Androx's web UI and node features are settled.
+**Everything is pretend.** The server, the laptop, the network and SSH are simulated inside the page. There is no real
+Linux, nothing is sent anywhere, and nothing can be damaged. Never type a real password.
+
+It is a web app: open it in Safari (iOS 15 or later) or Chrome (Android), add it to the home screen, and it works
+offline after the first visit. Progress stays in the browser.
+
+A later version is meant to practise on real virtual machines run by [Androx](https://github.com/dougray/androx).
+
+## Work on it
+
+```bash
+./test.sh                          # every test, with Node's built-in runner; nothing to install
+python3 -m http.server -d web      # then open http://localhost:8000
+node scripts/stamp-sw.js           # after changing anything under web/
+```
 
 ## Licence
 
