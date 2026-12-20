@@ -4,6 +4,7 @@
 import { LessonRun } from '../lessons/engine.js';
 import { LESSONS } from '../lessons/index.js';
 import { loadProgress, saveProgress } from './storage.js';
+import { plainText } from './text.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -248,7 +249,7 @@ $('visit').addEventListener('click', () => {
     forbidden: 'The page says: 403 Forbidden.',
     missing: 'The page says: 404 Not Found.',
   };
-  $('visitResult').textContent = got.ok ? 'The laptop’s browser shows:\n' + got.body.replace(/<[^>]*>/g, '') : why[got.reason];
+  $('visitResult').textContent = got.ok ? 'The laptop’s browser shows:\n' + plainText(got.body) : why[got.reason];
   $('visitResult').hidden = false;
 });
 $('editorSave').addEventListener('click', () => {
