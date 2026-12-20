@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 dugcanlift
+import { needRoot, no, ok, options } from '../shell.js';
+
+const ROOT = { name: 'root', groups: ['root'] };
+
+function setting(machine, path, pattern, fallback) {
+  if (!machine.fs.exists(path)) return fallback;
+  const m = pattern.exec(machine.fs.read(path, ROOT));
+  return m ? m[1] : fallback;
+}
+
+// Starting a service reads its configuration, so edits take effect on restart, as on real Linux.
+export function startService(machine, name) {
+  const service = machine.services[name];
+  if (service.broken) {
+    service.active = false;
+    service.log.push(`${name}: ${service.broken}`, `Failed to start ${name}.service.`);
+    return false;
+  }
+  if (name === 'nginx') service.port = Number(setting(machine, '/etc/nginx/nginx.conf', /^\s*listen\s+(\d{1,5})\s*;/m, 80));
+  if (name === 'ssh') {
+    service.port = 22;
+    service.passwords = setting(machine, '/etc/ssh/sshd_config', /^\s*PasswordAuthentication\s+(yes|no)\s*$/m, 'yes') === 'yes';
+  }
+  service.active = true;
+  service.log.push(`Started ${name}.service.`);
+  return true;
+}
+
+function stopService(machine, name) {
+  const service = machine.services[name];
+  if (service.active) service.log.push(`Stopped ${name}.service.`);
+  service.active = false;
+}
+
+function unit(ctx, given) {
+  let name = given.replace(/\.service$/, '');
+  if (name === 'sshd') name = 'ssh';
+  return Object.prototype.hasOwnProperty.call(ctx.machine.services, name) ? name : null;
+}
+
+function status(ctx, name) {
+  const s = ctx.machine.services[name];
+  const state = s.active ? 'active (running)' : s.broken ? 'failed' : 'inactive (dead)';
+  return {
+    out: `* ${name}.service\n     Loaded: loaded (${s.enabled ? 'enabled' : 'disabled'})\n     Active: ${state}\n` + s.log.slice(-3).join('\n'),
+    exit: s.active ? 0 : 3,
+  };
+}
+
+function systemctl(ctx, args) {
+  const { flags, rest } = options('systemctl', args, { now: 'now' });
+  const [action, given] = rest;
+  const changes = ['start', 'stop', 'restart', 'reload', 'enable', 'disable'];
+  if (!given || ![...changes, 'status', 'is-active', 'is-enabled'].includes(action)) {
+    return no('usage: systemctl status|start|stop|restart|enable|disable SERVICE', 2);
+  }
+  const name = unit(ctx, given);
+  if (!name) return no(`Unit ${given.replace(/\.service$/, '')}.service could not be found.`, 4);
+  const s = ctx.machine.services[name];
+  if (action === 'status') return status(ctx, name);
+  if (action === 'is-active') return s.active ? ok('active') : no('inactive', 3);
+  if (action === 'is-enabled') return s.enabled ? ok('enabled') : no('disabled');
+  const blocked = needRoot(ctx, `Failed to ${action} ${name}.service: Interactive authentication required.`);
+  if (blocked) return blocked;
+  if (action === 'enable') s.enabled = true;
+  if (action === 'disable') s.enabled = false;
+  if (action === 'stop' || (action === 'disable' && flags.has('now'))) stopService(ctx.machine, name);
+  const starting = action === 'start' ? !s.active : action === 'restart' || action === 'reload' || (action === 'enable' && flags.has('now'));
+  if (starting && !startService(ctx.machine, name)) {
+    return no(`Job for ${name}.service failed. See "journalctl -u ${name}" for details.`);
+  }
+  return ok();
+}
+
+function journalctl(ctx, args) {
+  const { flags, rest } = options('journalctl', args, { u: 'unit' });
+  if (!flags.has('unit') || !rest[0]) return no('usage: journalctl -u SERVICE', 2);
+  const name = unit(ctx, rest[0]);
+  return ok(name ? ctx.machine.services[name].log.join('\n') : '-- No entries --');
+}
+
+export default { systemctl, journalctl };
