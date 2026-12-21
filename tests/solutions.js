@@ -30,4 +30,5 @@ export const solutions = {
   lesson10: v => [...con('crontab -l', 'crontab -e'), ['save', 'console', CRON, `${v.minute} ${v.hour} * * * ${v.script}\n`],
     ...con('crontab -l', 'crontab -e'), ['save', 'console', CRON, `*/15 * * * * ${v.script}\n`],
     ...con('crontab -r'), ...answer('b')],
+  lesson11: v => [...con(`tar -czf ${v.archive} ${v.dir}`, `tar -tzf ${v.archive}`, `rm -r ${v.dir}`, `tar -xzf ${v.archive}`, `cp ${v.archive} /tmp`), ...answer('b')],
 };

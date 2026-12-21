@@ -26,6 +26,7 @@ const ABOUT = {
   lesson8: 'Publish a page behind a firewall',
   lesson9: 'Three faults. Find and fix them',
   lesson10: 'Run a script on a timer with cron',
+  lesson11: 'Pack, check and restore a backup',
 };
 
 let run = null;
