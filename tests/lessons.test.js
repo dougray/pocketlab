@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are ten lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 10);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 10);
+test('there are eleven lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 11);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 11);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -100,4 +100,15 @@ test('a lock-out is explained and can be undone from the server itself', () => {
   assert.match(run.hint(), /server's own screen/);
   run.world.run('console', 'sudo ufw allow ssh');
   assert.doesNotMatch(run.hint(), /locked out/);
+});
+
+test('lesson 11: an archive missing a file does not count as the backup', () => {
+  const run = new LessonRun(LESSONS[10], { seed: 6 });
+  const { dir, files, archive } = run.vars;
+  run.world.run('console', `tar -czf ${archive} ${dir}/${files[0].name}`);
+  run.after();
+  assert.equal(run.step, 0);
+  run.world.run('console', `tar -czf ${archive} ${dir}`);
+  run.after();
+  assert.equal(run.step, 1);
 });

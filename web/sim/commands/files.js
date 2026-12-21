@@ -30,6 +30,7 @@ const MANUAL = {
   ssh: 'ssh USER@HOST - log in to another computer.',
   'ssh-keygen': 'ssh-keygen - make a key pair, so you can log in without a password.',
   'ssh-copy-id': 'ssh-copy-id USER@HOST - give a computer your public key.',
+  tar: 'tar -czf ARCHIVE NAME... packs files into an archive; -tzf lists one; -xzf unpacks it here.',
   crontab: 'crontab -l | -e | -r - list, edit or remove your scheduled jobs (cron).',
   exit: 'exit - leave the current login.',
 };
