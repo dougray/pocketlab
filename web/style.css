@@ -73,7 +73,7 @@ progress::-moz-progress-bar { background: var(--accent-2); }
 .bar { display: flex; align-items: center; gap: 0.5rem; margin: 0 -0.6rem 0.5rem; padding: 0.35rem 0.7rem; border-bottom: 1px solid #1f3a6b; color: #9fb0cf; font-size: 0.8rem; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: #5dff2e; box-shadow: 0 0 8px #5dff2e; }
 #output { margin: 0; max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
-#line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+#line { scroll-margin-bottom: 45vh; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
 #prompt { white-space: pre-wrap; overflow-wrap: anywhere; color: #5dff2e; }
 #input { flex: 1 1 10rem; min-width: 0; background: #04060b; color: #fff; border-color: #2a4a85; }
 /* dots for passwords without a password field, so phones do not offer to save pretend ones */

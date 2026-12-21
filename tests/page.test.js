@@ -25,3 +25,8 @@ test('the extra keys sit above the command line, clear of the phone keyboard', (
   const html = readFileSync('web/index.html', 'utf8');
   assert.ok(html.indexOf('id="keys"') < html.indexOf('id="line"'));
 });
+
+test('the command line is given room to scroll clear of the phone keyboard', () => {
+  assert.match(readFileSync('web/style.css', 'utf8'), /#line \{[^}]*scroll-margin-bottom/);
+  assert.match(readFileSync('web/ui/app.js', 'utf8'), /addEventListener\('focus'[\s\S]{0,200}scrollIntoView/);
+});
