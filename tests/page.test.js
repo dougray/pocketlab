@@ -30,3 +30,13 @@ test('the command line is given room to scroll clear of the phone keyboard', () 
   assert.match(readFileSync('web/style.css', 'utf8'), /#line \{[^}]*scroll-margin-bottom/);
   assert.match(readFileSync('web/ui/app.js', 'utf8'), /addEventListener\('focus'[\s\S]{0,200}scrollIntoView/);
 });
+
+test('the welcome and the celebration are on the page, and quiet for people who ask for less motion', () => {
+  const html = readFileSync('web/index.html', 'utf8');
+  for (const id of ['welcome', 'welcomeStart', 'welcomeSkip', 'celebrate', 'celebrateText']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(readFileSync('web/style.css', 'utf8'), /prefers-reduced-motion: reduce\)[^\n]*#celebrate/);
+});
+
+test('opening a lesson from the welcome hides the welcome', () => {
+  assert.match(readFileSync('web/ui/app.js', 'utf8'), /function open\([\s\S]*?\$\('welcome'\)\.hidden = true;[\s\S]*?function show/);
+});

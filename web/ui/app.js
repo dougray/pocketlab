@@ -3,8 +3,8 @@
 // The page. Everything typed or printed is set with textContent or value, never as markup.
 import { LessonRun } from '../lessons/engine.js';
 import { LESSONS } from '../lessons/index.js';
-import { loadProgress, saveProgress } from './storage.js';
-import { plainText } from './text.js';
+import { loadProgress, saveProgress, needsWelcome } from './storage.js';
+import { plainText, celebration } from './text.js';
 
 const $ = id => document.getElementById(id);
 const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -45,6 +45,7 @@ function save() {
 
 function menu() {
   run = null;
+  $('welcome').hidden = true;
   $('menu').hidden = false;
   $('lesson').hidden = true;
   $('back').hidden = true;
@@ -93,11 +94,13 @@ function open(lesson, { fresh = false } = {}) {
   screen = lesson.screen;
   transcripts = { console: '', laptop: '' };
   closeSettings();
+  $('welcome').hidden = true;
   document.body.classList.remove('home');
   $('menu').hidden = true;
   $('lesson').hidden = false;
   $('back').hidden = false;
   $('hint').hidden = true;
+  $('celebrate').classList.remove('play');
   $('visitResult').hidden = true;
   $('wrong').hidden = true;
   $('answer').value = '';
@@ -115,11 +118,14 @@ function show() {
   $('steps').max = total;
   $('steps').value = run.step;
   $('lesson').classList.toggle('finished', run.done);
+  $('celebrate').hidden = !run.done;
+  if (!run.done) $('celebrate').classList.remove('play');
+  else $('celebrateText').textContent = celebration({ finished: LESSONS.filter(l => data.done[l.id]).length, total: LESSONS.length, hints: run.hintsUsed > 0, last: LESSONS.indexOf(run.lesson) === LESSONS.length - 1 });
   $('machine').textContent = run.world.session(screen).machine === 'server' ? 'pocket · the server' : 'laptop · your computer';
   $('why').textContent = run.why;
   $('why').hidden = !run.why;
   $('task').textContent = run.done
-    ? `Lesson complete${run.hintsUsed ? ', with some hints' : ' without any hints'}. Well done.`
+    ? 'Well done. Move on, or keep exploring the server.'
     : run.task();
   $('question').hidden = !run.asking;
   $('ask').textContent = run.question();
@@ -133,7 +139,10 @@ function show() {
 }
 
 function progressed() {
-  if (run.done && !data.done[run.lesson.id]) data.done[run.lesson.id] = { hints: run.hintsUsed > 0 };
+  if (run.done && !data.done[run.lesson.id]) {
+    data.done[run.lesson.id] = { hints: run.hintsUsed > 0 };
+    $('celebrate').classList.add('play'); // only the moment it is finished, not when reopened
+  }
   $('hint').hidden = true;
 }
 
@@ -291,9 +300,20 @@ function closeSettings() {
   $('settingsButton').setAttribute('aria-expanded', 'false');
 }
 
+function welcomed() {
+  data.welcomed = true;
+  saveProgress(store, data);
+}
+$('welcomeStart').addEventListener('click', () => { welcomed(); open(LESSONS[0]); });
+$('welcomeSkip').addEventListener('click', () => { welcomed(); menu(); });
+
 showTheme();
 warn(loaded.warning);
 menu();
+if (needsWelcome(data)) {
+  $('welcome').hidden = false;
+  $('menu').hidden = true;
+}
 if ('serviceWorker' in navigator) {
   // a new version has taken over: reload once so this visit already shows it (progress is saved)
   if (navigator.serviceWorker.controller) {

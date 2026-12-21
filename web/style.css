@@ -82,4 +82,27 @@ progress::-moz-progress-bar { background: var(--accent-2); }
 .keys button { padding: 0; background: #0f1930; color: #cfe4ff; border-color: #2a4a85; }
 #editor { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) 0.75rem 0.75rem; }
 #editorText { flex: 1; width: 100%; resize: none; }
-@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+.panel { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent-2); border-radius: 14px; padding: 0.85rem; margin-top: 0.75rem; box-shadow: 0 8px 28px var(--glow); }
+.panel li { margin: 0.4rem 0; }
+#welcomeStart { background: linear-gradient(180deg, #0a6fe0, #0650b8); border-color: #0a6fe0; color: #fff; font-weight: 700; }
+#celebrate { position: relative; overflow: hidden; margin: 0.6rem 0; padding: 0.6rem 0.75rem; border: 1px solid var(--good); border-radius: 12px; background: var(--glow); }
+#celebrate p { margin: 0.2rem 0; }
+.banner { font-size: 1.25rem; font-weight: 800; color: var(--good); }
+#celebrate.play .banner { animation: pop 0.5s ease-out; }
+.sparks { position: absolute; inset: 0; pointer-events: none; }
+.sparks i { position: absolute; bottom: -8px; width: 8px; height: 8px; border-radius: 50%; background: var(--good); opacity: 0; }
+#celebrate.play .sparks i { animation: rise 1.6s ease-out forwards; }
+.sparks i:nth-child(even) { background: var(--accent); }
+.sparks i:nth-child(1) { left: 6%; animation-delay: 0s; }
+.sparks i:nth-child(2) { left: 16%; animation-delay: 0.15s; }
+.sparks i:nth-child(3) { left: 27%; animation-delay: 0.05s; }
+.sparks i:nth-child(4) { left: 38%; animation-delay: 0.25s; }
+.sparks i:nth-child(5) { left: 49%; animation-delay: 0.1s; }
+.sparks i:nth-child(6) { left: 59%; animation-delay: 0.3s; }
+.sparks i:nth-child(7) { left: 70%; animation-delay: 0.02s; }
+.sparks i:nth-child(8) { left: 80%; animation-delay: 0.2s; }
+.sparks i:nth-child(9) { left: 90%; animation-delay: 0.12s; }
+.sparks i:nth-child(10) { left: 96%; animation-delay: 0.28s; }
+@keyframes rise { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-90px); } }
+@keyframes pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } #celebrate .banner, #celebrate .sparks i { animation: none !important; } .sparks { display: none; } }

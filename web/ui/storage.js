@@ -28,3 +28,8 @@ export function saveProgress(store, data) {
     return false;
   }
 }
+
+// first visit only: no progress and not yet welcomed
+export function needsWelcome(data) {
+  return !data.welcomed && Object.keys(data.done).length === 0 && Object.keys(data.runs).length === 0;
+}

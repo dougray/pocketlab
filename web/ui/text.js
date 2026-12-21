@@ -12,3 +12,10 @@ export function plainText(html) {
   }
   return out;
 }
+
+// The line under the banner when a lesson is finished.
+export function celebration({ finished, total, hints, last }) {
+  if (last) return `That is all ${total} lessons. You can set up, secure and fix a Linux server now.`;
+  const how = hints ? 'You used a few hints, which is exactly what they are for.' : 'You did it without any hints.';
+  return `${how} ${finished} of ${total} lessons done.`;
+}

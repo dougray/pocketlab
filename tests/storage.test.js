@@ -2,8 +2,8 @@
 // Copyright (C) 2026 dugcanlift
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadProgress, saveProgress } from '../web/ui/storage.js';
-import { plainText } from '../web/ui/text.js';
+import { loadProgress, saveProgress, needsWelcome } from '../web/ui/storage.js';
+import { plainText, celebration } from '../web/ui/text.js';
 
 const store = (value) => ({ getItem: () => value, setItem(k, v) { value = v; } });
 
@@ -27,4 +27,18 @@ test('corrupt, old or blocked storage starts fresh and says so', () => {
 test('the laptop browser shows a page without its tags', () => {
   assert.equal(plainText('<h1>Hello <b>you</b></h1>\n'), 'Hello you\n');
   assert.equal(plainText('<<a>script>x'), 'script>x');
+});
+
+test('the welcome shows once, and never to someone who already has progress', () => {
+  assert.equal(needsWelcome({ v: 1, done: {}, runs: {} }), true);
+  assert.equal(needsWelcome({ v: 1, done: {}, runs: {}, welcomed: true }), false);
+  assert.equal(needsWelcome({ v: 1, done: { lesson1: { hints: false } }, runs: {} }), false);
+  assert.equal(needsWelcome({ v: 1, done: {}, runs: { lesson2: {} } }), false);
+});
+
+test('the celebration says how it went and what is left', () => {
+  assert.match(celebration({ finished: 3, total: 9, hints: false, last: false }), /without any hints/);
+  assert.match(celebration({ finished: 3, total: 9, hints: true, last: false }), /hints/);
+  assert.match(celebration({ finished: 3, total: 9, hints: false, last: false }), /3 of 9/);
+  assert.match(celebration({ finished: 9, total: 9, hints: false, last: true }), /all 9 lessons/);
 });
