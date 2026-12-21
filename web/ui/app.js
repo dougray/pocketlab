@@ -208,6 +208,10 @@ $('line').addEventListener('submit', event => {
   $('input').value = '';
   send(line);
 });
+// once the phone keyboard is up, bring the command line clear of it
+$('input').addEventListener('focus', () => {
+  setTimeout(() => $('line').scrollIntoView({ block: 'center', behavior: 'smooth' }), 350);
+});
 $('input').addEventListener('keydown', event => {
   if (event.key === 'Tab' && $('input').value) { event.preventDefault(); key('Tab'); }
   if (event.key === 'ArrowUp') { event.preventDefault(); key('Up'); }
