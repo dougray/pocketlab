@@ -5,6 +5,7 @@ const con = (...lines) => lines.map(l => ['console', l]);
 const lap = (...lines) => lines.map(l => ['laptop', l]);
 const answer = text => [['answer', text]];
 const PAGE = '/var/www/html/index.html';
+const CRON = '/var/spool/cron/crontabs/learner';
 
 export const solutions = {
   lesson1: v => [...con('pwd', 'ls', `cd ${v.dir}`, `cat ${v.file}`), ...answer(v.word), ...con('man ls')],
@@ -26,4 +27,7 @@ export const solutions = {
     ...lap('curl http://pocket'), ...answer('b')],
   lesson9: v => [...lap(`curl pocket:${v.port}`), ...con('sudo systemctl start nginx', `sudo chmod 644 ${PAGE}`, `sudo ufw allow ${v.port}`),
     ...lap(`curl pocket:${v.port}`)],
+  lesson10: v => [...con('crontab -l', 'crontab -e'), ['save', 'console', CRON, `${v.minute} ${v.hour} * * * ${v.script}\n`],
+    ...con('crontab -l', 'crontab -e'), ['save', 'console', CRON, `*/15 * * * * ${v.script}\n`],
+    ...con('crontab -r'), ...answer('b')],
 };

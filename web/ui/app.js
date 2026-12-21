@@ -25,6 +25,7 @@ const ABOUT = {
   lesson7: 'SSH, keys and no more passwords',
   lesson8: 'Publish a page behind a firewall',
   lesson9: 'Three faults. Find and fix them',
+  lesson10: 'Run a script on a timer with cron',
 };
 
 let run = null;

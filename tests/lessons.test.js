@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are nine lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 9);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 9);
+test('there are ten lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 10);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 10);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 

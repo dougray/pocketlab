@@ -9,5 +9,6 @@ import lesson6 from './lesson6.js';
 import lesson7 from './lesson7.js';
 import lesson8 from './lesson8.js';
 import lesson9 from './lesson9.js';
+import lesson10 from './lesson10.js';
 
-export const LESSONS = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9];
+export const LESSONS = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9, lesson10];
