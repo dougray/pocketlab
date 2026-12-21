@@ -11,8 +11,9 @@ import packages from './commands/packages.js';
 import services from './commands/services.js';
 import net, { visit } from './commands/net.js';
 import ssh from './commands/ssh.js';
+import cron from './commands/cron.js';
 
-const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh }));
+const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh, ...cron }));
 const ROOT = { name: 'root', groups: ['root'] };
 
 function machine(hostname, address, user, password) {
