@@ -36,6 +36,22 @@
 </section>
 <p id="warning" class="warning" role="status" hidden></p>
 
+<main id="welcome" hidden>
+  <p class="lead">Welcome to Pocketlab</p>
+  <section class="panel">
+    <p>You are about to set up a Linux server, the kind that runs websites and home labs, on a pretend phone.</p>
+    <ul>
+      <li>Everything is pretend, so nothing can break. Try things.</li>
+      <li>Each lesson is a few small steps. A hint is always one tap away.</li>
+      <li>Your progress stays in this browser and nowhere else.</li>
+    </ul>
+    <div class="row">
+      <button id="welcomeStart" type="button">Start the first lesson</button>
+      <button id="welcomeSkip" type="button">Look around first</button>
+    </div>
+  </section>
+</main>
+
 <main id="menu">
   <p class="lead">Set up a Linux server, step by step.</p>
   <p class="small">Everything here is pretend, so nothing can break. Never type a real password.</p>
@@ -53,6 +69,11 @@
     <p id="count" class="small"></p>
     <progress id="steps" max="1" value="0" aria-labelledby="count"></progress>
     <p id="why" class="why" hidden></p>
+    <div id="celebrate" hidden>
+      <div class="sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="banner">Lesson complete!</p>
+      <p id="celebrateText"></p>
+    </div>
     <p id="task"></p>
     <p id="hint" class="hint" hidden></p>
     <form id="question" hidden>
