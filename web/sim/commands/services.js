@@ -10,15 +10,42 @@ function setting(machine, path, pattern, fallback) {
   return m ? m[1] : fallback;
 }
 
+// What stops nginx reading its configuration, or null. Only the listen line is read, and it is worded as nginx words it.
+function nginxFault(machine) {
+  const path = '/etc/nginx/nginx.conf';
+  if (!machine.fs.exists(path)) return null;
+  const rows = machine.fs.read(path, ROOT).split('\n').map(row => row.replace(/#.*/, ''));
+  const at = rows.findIndex(row => /^\s*listen\b/.test(row));
+  if (at < 0) return null;
+  const where = `in ${path}:${at + 1}`;
+  const m = /^\s*listen\s+([^\s;]*)(?:\s+[A-Za-z_]+)*\s*(;?)\s*$/.exec(rows[at]);
+  if (!m || !m[2]) return `[emerg] directive "listen" is not terminated by ";" ${where}`;
+  const port = /^\d{1,5}$/.test(m[1]) ? Number(m[1]) : 0;
+  return port >= 1 && port <= 65535 ? null : `[emerg] invalid port in "${m[1]}" of the "listen" directive ${where}`;
+}
+
+// nginx also writes its complaints to its own log file, where real admins look.
+function errorLog(machine, line) {
+  const dir = '/var/log/nginx';
+  if (!machine.fs.exists(dir)) machine.fs.mkdir(dir, ROOT);
+  const path = `${dir}/error.log`;
+  const old = machine.fs.exists(path) ? machine.fs.read(path, ROOT) : '';
+  const kept = old.split('\n').filter(Boolean).slice(-49);
+  machine.fs.write(path, [...kept, line].join('\n') + '\n', ROOT);
+}
+
 // Starting a service reads its configuration, so edits take effect on restart, as on real Linux.
 export function startService(machine, name) {
   const service = machine.services[name];
-  if (service.broken) {
+  const fault = service.broken || (name === 'nginx' ? nginxFault(machine) : null);
+  service.failed = Boolean(fault);
+  if (fault) {
     service.active = false;
-    service.log.push(`${name}: ${service.broken}`, `Failed to start ${name}.service.`);
+    service.log.push(`${name}: ${fault}`, `Failed to start ${name}.service.`);
+    if (name === 'nginx') errorLog(machine, `nginx: ${fault}`);
     return false;
   }
-  if (name === 'nginx') service.port = Number(setting(machine, '/etc/nginx/nginx.conf', /^\s*listen\s+(\d{1,5})\s*;/m, 80));
+  if (name === 'nginx') service.port = Number(setting(machine, '/etc/nginx/nginx.conf', /^\s*listen\s+(\d{1,5})(?:\s+[A-Za-z_]+)*\s*;/m, 80));
   if (name === 'ssh') {
     service.port = 22;
     service.rootLogin = setting(machine, '/etc/ssh/sshd_config', /^\s*PermitRootLogin\s+(\S+)\s*$/m, 'no') === 'yes';
@@ -43,7 +70,7 @@ function unit(ctx, given) {
 
 function status(ctx, name) {
   const s = ctx.machine.services[name];
-  const state = s.active ? 'active (running)' : s.broken ? 'failed' : 'inactive (dead)';
+  const state = s.active ? 'active (running)' : s.broken || s.failed ? 'failed' : 'inactive (dead)';
   return {
     out: `* ${name}.service\n     Loaded: loaded (${s.enabled ? 'enabled' : 'disabled'})\n     Active: ${state}\n` + s.log.slice(-3).join('\n'),
     exit: s.active ? 0 : 3,
