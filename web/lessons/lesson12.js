@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
 import { ROOT, choice, prepare, ran } from './checks.js';
+import { writeLog } from '../sim/commands/services.js';
 
 const ACCESS = '/var/log/nginx/access.log';
 
@@ -14,12 +15,11 @@ export default {
     const { fs } = world.server;
     fs.write('/etc/nginx/nginx.conf', `server {\n  listen ${v.typo};\n  root /var/www/html;\n}\n`, ROOT);
     const visit = (time, page, code) => `192.0.2.${pick([20, 31, 47])} ${time} "GET /${page}" ${code}`;
-    fs.mkdir('/var/log/nginx', ROOT);
-    fs.write(ACCESS, [
+    for (const line of [
       visit('09:02', 'index.html', 200), visit('09:05', 'about.html', 200), visit('09:11', v.missing, 404),
       visit('09:14', 'index.html', 200), visit('09:20', 'hours.html', 200), visit('09:31', v.missing, 404),
       visit('09:38', 'about.html', 200), visit('09:44', 'index.html', 200),
-    ].join('\n') + '\n', ROOT);
+    ]) writeLog(world.server, 'access.log', line);
     prepare(world, ['sudo systemctl restart nginx']);
     return v;
   },
@@ -32,7 +32,7 @@ export default {
     },
     {
       task: () => 'The web server writes its complaints in /var/log/nginx/error.log. Read the end of that file.',
-      hint: () => 'tail shows the last lines of a file.',
+      hint: () => 'tail shows the last lines of a file. Log files are protected, so put sudo in front.',
       why: 'Read the message slowly. It names what is wrong, the file, and after the colon, the line number.',
       check: world => ran(world, /^(sudo )?((tail|head|cat|grep) .*error\.log|journalctl -u nginx)/, e => e.out.includes('[emerg]')),
     },
@@ -44,7 +44,7 @@ export default {
     },
     {
       task: () => `A visitor says a page is missing. Every request is written in ${ACCESS}. Show only the lines where the answer was 404, which means "not found".`,
-      hint: () => 'grep shows the lines of a file that contain a word or number. Give it what to look for, then the file.',
+      hint: () => 'grep shows the lines of a file that contain a word or number. Give it what to look for, then the file. This log is protected too.',
       why: 'A log can be thousands of lines long. Searching it beats reading it.',
       check: (world, v) => ran(world, /^(sudo )?grep .*access\.log/, e => e.out.includes(v.missing) && !e.out.includes(' 200')),
       question: {
@@ -56,7 +56,7 @@ export default {
       task: () => 'The newest entries are at the bottom. Show only the last three lines of the visitors\' log.',
       hint: () => 'tail again. The option -n says how many lines.',
       why: 'When something has just gone wrong, the last few lines are where to look.',
-      check: world => ran(world, /^(sudo )?tail (-n ?3|-3) \S*access\.log$/),
+      check: world => ran(world, /^(sudo\s+)?tail\b.*access\.log/, e => e.exit === 0 && e.out.split('\n').length === 3),
       question: choice('A service will not start. What do you do first?', ['reinstall it', 'read its log', 'keep starting it'], 'b'),
     },
   ],

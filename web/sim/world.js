@@ -9,7 +9,7 @@ import files from './commands/files.js';
 import users from './commands/users.js';
 import packages from './commands/packages.js';
 import services from './commands/services.js';
-import net, { visit } from './commands/net.js';
+import net, { logVisit, visit } from './commands/net.js';
 import ssh from './commands/ssh.js';
 import cron from './commands/cron.js';
 import tar from './commands/tar.js';
@@ -181,7 +181,12 @@ export class World {
     return ok();
   }
 
-  visit() { return visit(this, this.laptop); }
+  // What the laptop's browser gets. Only a real visit is logged, not a lesson looking to see whether one would work.
+  visit({ log = false } = {}) {
+    const got = visit(this, this.laptop);
+    if (log) logVisit(this.server, this.laptop.address, '/', got);
+    return got;
+  }
 
   // Ends every remote login into the server, as a firewall or a restart of the network would.
   dropRemote(screen) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
+import { SimError } from '../fs.js';
 import { needRoot, no, ok, options } from '../shell.js';
 
 const ROOT = { name: 'root', groups: ['root'] };
@@ -10,42 +11,88 @@ function setting(machine, path, pattern, fallback) {
   return m ? m[1] : fallback;
 }
 
-// What stops nginx reading its configuration, or null. Only the listen line is read, and it is worded as nginx words it.
-function nginxFault(machine) {
+// The words nginx.conf may start a line with here. Anything else is refused, as nginx refuses it.
+const DIRECTIVES = new Set(['server', 'listen', 'root', 'index', 'server_name', 'location', 'http', 'events', 'worker_processes',
+  'worker_connections', 'user', 'pid', 'error_log', 'access_log', 'try_files', 'return', 'include', 'error_page', 'autoindex', 'charset']);
+const PARAMETERS = new Set(['default_server', 'ssl', 'http2', 'reuseport', 'deferred', 'bind']);
+
+// The port in one listen address, or null when nginx would take the text for a host it cannot find.
+function address(text) {
+  const m = /^(?:(\*|localhost|\[[0-9A-Fa-f:.]*\]|(?:\d{1,3}\.){3}\d{1,3}):)?(\d+)$/.exec(text);
+  if (m) return Number(m[2]);
+  return /^(\*|localhost|\[[0-9A-Fa-f:.]*\]|(\d{1,3}\.){3}\d{1,3})$/.test(text) ? 80 : null;
+}
+
+// What nginx makes of its configuration: the port it would listen on, or why it would refuse to start.
+// Only directive names and listen lines are checked, worded as nginx words them.
+function readNginx(machine) {
   const path = '/etc/nginx/nginx.conf';
-  if (!machine.fs.exists(path)) return null;
+  if (!machine.fs.exists(path)) return { port: 80 };
   const rows = machine.fs.read(path, ROOT).split('\n').map(row => row.replace(/#.*/, ''));
-  const at = rows.findIndex(row => /^\s*listen\b/.test(row));
-  if (at < 0) return null;
-  const where = `in ${path}:${at + 1}`;
-  const m = /^\s*listen\s+([^\s;]*)(?:\s+[A-Za-z_]+)*\s*(;?)\s*$/.exec(rows[at]);
-  if (!m || !m[2]) return `[emerg] directive "listen" is not terminated by ";" ${where}`;
-  const port = /^\d{1,5}$/.test(m[1]) ? Number(m[1]) : 0;
-  return port >= 1 && port <= 65535 ? null : `[emerg] invalid port in "${m[1]}" of the "listen" directive ${where}`;
+  let port = null;
+  for (const [at, row] of rows.entries()) {
+    const where = `in ${path}:${at + 1}`;
+    for (const [, text, stop] of row.matchAll(/([^;{}]*)([;{}]?)/g)) {
+      const [name, ...args] = text.trim().split(/\s+/);
+      if (!name) continue;
+      if (!DIRECTIVES.has(name)) return { fault: `[emerg] unknown directive "${name}" ${where}` };
+      if (name !== 'listen') continue;
+      if (stop !== ';' || !args.length) return { fault: `[emerg] directive "listen" is not terminated by ";" ${where}` };
+      const [to, ...more] = args;
+      const found = address(to);
+      if (found === null) return { fault: `[emerg] host not found in "${to}" of the "listen" directive ${where}` };
+      if (found < 1 || found > 65535) return { fault: `[emerg] invalid port in "${to}" of the "listen" directive ${where}` };
+      const odd = more.find(word => !PARAMETERS.has(word));
+      if (odd) return { fault: `[emerg] invalid parameter "${odd}" ${where}` };
+      port ??= found;
+    }
+  }
+  return { port: port ?? 80 };
 }
 
 // nginx also writes its complaints to its own log file, where real admins look.
-function errorLog(machine, line) {
+export function writeLog(machine, file, line) {
+  try {
+    append(machine, file, line);
+  } catch (e) {
+    // a log that cannot be written must not stop the thing being logged
+    if (!(e instanceof SimError)) throw e;
+  }
+}
+
+function append(machine, file, line) {
   const dir = '/var/log/nginx';
   if (!machine.fs.exists(dir)) machine.fs.mkdir(dir, ROOT);
-  const path = `${dir}/error.log`;
-  const old = machine.fs.exists(path) ? machine.fs.read(path, ROOT) : '';
+  const path = `${dir}/${file}`;
+  const fresh = !machine.fs.exists(path);
+  const old = fresh ? '' : machine.fs.read(path, ROOT);
   const kept = old.split('\n').filter(Boolean).slice(-49);
   machine.fs.write(path, [...kept, line].join('\n') + '\n', ROOT);
+  // as on Debian: only the web server, the adm group and root may read its logs
+  if (fresh) {
+    machine.fs.chown(path, 'www-data', 'adm', ROOT);
+    machine.fs.chmod(path, 0o640, ROOT);
+  }
+}
+
+// Records why a service would not start or reload.
+function complain(service, name, machine, fault, verb) {
+  service.log.push(`${name}: ${fault}`, `${verb} ${name}.service.`);
+  if (name === 'nginx') writeLog(machine, 'error.log', `nginx: ${fault}`);
 }
 
 // Starting a service reads its configuration, so edits take effect on restart, as on real Linux.
 export function startService(machine, name) {
   const service = machine.services[name];
-  const fault = service.broken || (name === 'nginx' ? nginxFault(machine) : null);
+  const web = name === 'nginx' ? readNginx(machine) : {};
+  const fault = service.broken || web.fault;
   service.failed = Boolean(fault);
   if (fault) {
     service.active = false;
-    service.log.push(`${name}: ${fault}`, `Failed to start ${name}.service.`);
-    if (name === 'nginx') errorLog(machine, `nginx: ${fault}`);
+    complain(service, name, machine, fault, 'Failed to start');
     return false;
   }
-  if (name === 'nginx') service.port = Number(setting(machine, '/etc/nginx/nginx.conf', /^\s*listen\s+(\d{1,5})(?:\s+[A-Za-z_]+)*\s*;/m, 80));
+  if (name === 'nginx') service.port = web.port;
   if (name === 'ssh') {
     service.port = 22;
     service.rootLogin = setting(machine, '/etc/ssh/sshd_config', /^\s*PermitRootLogin\s+(\S+)\s*$/m, 'no') === 'yes';
@@ -95,7 +142,16 @@ function systemctl(ctx, args) {
   if (action === 'enable') s.enabled = true;
   if (action === 'disable') s.enabled = false;
   if (action === 'stop' || (action === 'disable' && flags.has('now'))) stopService(ctx.machine, name);
-  const starting = action === 'start' ? !s.active : action === 'restart' || action === 'reload' || (action === 'enable' && flags.has('now'));
+  if (action === 'reload') {
+    if (!s.active) return no(`${name}.service is not active, cannot reload.`);
+    // a reload that cannot read the new file leaves the running service as it was
+    const fault = s.broken || (name === 'nginx' ? readNginx(ctx.machine).fault : null);
+    if (fault) {
+      complain(s, name, ctx.machine, fault, 'Reload failed for');
+      return no(`Job for ${name}.service failed. See "journalctl -u ${name}" for details.`);
+    }
+  }
+  const starting = action === 'start' ? !s.active : action === 'restart' || action === 'reload' || (action === 'enable' && flags.has('now') && !s.active);
   if (starting && !startService(ctx.machine, name)) {
     return no(`Job for ${name}.service failed. See "journalctl -u ${name}" for details.`);
   }

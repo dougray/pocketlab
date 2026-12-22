@@ -116,7 +116,17 @@ test('lesson 11: an archive missing a file does not count as the backup', () => 
 test('lesson 12: every line of the log is not the same as finding the 404s', () => {
   const run = new LessonRun(LESSONS[11], { seed: 6 });
   run.step = 3;
-  run.world.run('console', 'cat /var/log/nginx/access.log');
+  run.world.run('console', 'sudo cat /var/log/nginx/access.log');
   run.after();
   assert.ok(!run.asking);
+});
+
+test('lesson 12: any way of showing the last three lines counts', () => {
+  for (const line of ['sudo tail /var/log/nginx/access.log -n 3', 'sudo  tail  -n 3 "/var/log/nginx/access.log"', 'sudo tail -3 /var/log/nginx/access.log']) {
+    const run = new LessonRun(LESSONS[11], { seed: 6 });
+    run.step = 4;
+    run.world.run('console', line);
+    run.after();
+    assert.ok(run.asking, line);
+  }
 });
