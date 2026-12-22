@@ -260,7 +260,7 @@ for (const name of ['console', 'laptop']) {
   });
 }
 $('visit').addEventListener('click', () => {
-  const got = run.world.visit();
+  const got = run.world.visit({ log: true });
   const why = {
     timeout: 'The browser waits, then gives up: the connection timed out.',
     refused: 'The browser says: connection refused.',

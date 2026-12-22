@@ -31,8 +31,8 @@ export const solutions = {
     ...con('crontab -l', 'crontab -e'), ['save', 'console', CRON, `*/15 * * * * ${v.script}\n`],
     ...con('crontab -r'), ...answer('b')],
   lesson11: v => [...con(`tar -czf ${v.archive} ${v.dir}`, `tar -tzf ${v.archive}`, `rm -r ${v.dir}`, `tar -xzf ${v.archive}`, `cp ${v.archive} /tmp`), ...answer('b')],
-  lesson12: v => [...con('systemctl status nginx', 'tail /var/log/nginx/error.log', 'sudo nano /etc/nginx/nginx.conf'),
+  lesson12: v => [...con('systemctl status nginx', 'sudo tail /var/log/nginx/error.log', 'sudo nano /etc/nginx/nginx.conf'),
     ['save', 'console', '/etc/nginx/nginx.conf', 'server {\n  listen 80;\n  root /var/www/html;\n}\n'],
-    ...con('sudo systemctl start nginx', 'grep 404 /var/log/nginx/access.log'), ...answer(v.missing),
-    ...con('tail -n 3 /var/log/nginx/access.log'), ...answer('b')],
+    ...con('sudo systemctl start nginx', 'sudo grep 404 /var/log/nginx/access.log'), ...answer(v.missing),
+    ...con('sudo tail -n 3 /var/log/nginx/access.log'), ...answer('b')],
 };
