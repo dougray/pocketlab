@@ -16,8 +16,8 @@ export default {
     },
     {
       task: () => 'Install the web server called nginx.',
-      hint: () => 'Use apt again with the action "install" and the package name.',
-      why: 'On Debian a service you install is normally started for you.',
+      hint: () => 'Use apt again with the action "install" and then the name of the software.',
+      why: 'A program that runs in the background is called a service. On this kind of Linux (Debian) it is normally started as soon as you install it.',
       check: world => world.server.installed.includes('nginx'),
     },
     {

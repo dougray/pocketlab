@@ -26,7 +26,7 @@ export default {
       check: (world, v) => world.log.some(e => e.machine === 'server' && /^curl\b/.test(e.line.trim()) && e.out.includes(v.message)),
     },
     {
-      task: () => 'See which ports the server is listening on.',
+      task: () => 'See which ports the server is listening on. A port is a numbered door where a program waits for visitors.',
       hint: () => 'The tool is ss, with the options t, l, n and p. Use sudo to see which program owns each port.',
       why: 'Every open port is a door. You should know why each one is open. 22 is SSH, 80 is the web.',
       check: world => ran(world, /^(sudo )?ss -[tlnp]+/),
