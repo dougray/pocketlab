@@ -31,6 +31,7 @@ const ABOUT = {
   lesson13: 'Upgrade safely, then restart',
   lesson14: 'Find what filled it',
   lesson15: 'Close what should not be open',
+  lesson16: 'Remove every way they had in',
 };
 
 let run = null;
