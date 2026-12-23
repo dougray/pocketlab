@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are twelve lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 12);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 12);
+test('there are thirteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 13);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 13);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -128,5 +128,66 @@ test('lesson 12: any way of showing the last three lines counts', () => {
     run.world.run('console', line);
     run.after();
     assert.ok(run.asking, line);
+  }
+});
+
+const updating = (...lines) => {
+  const run = new LessonRun(LESSONS[12], { seed: 6 });
+  for (const line of lines) { run.world.run('console', line); run.after(); }
+  return run;
+};
+const upgraded = ['sudo apt update', 'apt list --upgradable', 'cp /etc/nginx/nginx.conf nginx.conf.bak', 'sudo apt upgrade -y', 'cat /var/run/reboot-required'];
+
+test('lesson 13: restarting without enabling the web server leaves it to be fixed', () => {
+  const run = updating(...upgraded, 'sudo reboot');
+  assert.equal(run.step, 5);
+  for (const line of ['sudo systemctl enable nginx']) { run.world.run('console', line); run.after(); }
+  assert.equal(run.step, 7);
+  run.world.run('console', 'curl localhost');
+  run.after();
+  assert.ok(!run.asking);
+  for (const line of ['sudo systemctl start nginx', 'curl localhost']) { run.world.run('console', line); run.after(); }
+  assert.ok(run.asking);
+});
+
+test('lesson 13: a page fetched before the restart does not prove it came back', () => {
+  const run = updating(...upgraded, 'curl localhost', 'sudo systemctl enable nginx');
+  assert.equal(run.step, 6);
+  run.world.run('console', 'sudo reboot');
+  run.after();
+  assert.equal(run.step, 7);
+  assert.ok(!run.asking);
+});
+
+test('lesson 13: a restart before the upgrade does not count as the restart after it', () => {
+  const run = updating('sudo systemctl enable nginx', 'sudo reboot', ...upgraded);
+  assert.equal(run.step, 6);
+});
+
+test('lesson 13: a directory where the backup should go does not freeze the lesson', () => {
+  const run = updating('sudo apt update', 'apt list --upgradable', 'mkdir nginx.conf.bak');
+  assert.equal(run.step, 2);
+  for (const line of ['rmdir nginx.conf.bak', 'rm -r nginx.conf.bak', 'cp /etc/nginx/nginx.conf nginx.conf.bak']) { run.world.run('console', line); run.after(); }
+  assert.equal(run.step, 3);
+});
+
+test('lesson 13: no settings file and no copy is not a backup', () => {
+  const run = updating('sudo apt update', 'apt list --upgradable', 'sudo rm /etc/nginx/nginx.conf');
+  assert.equal(run.step, 2);
+});
+
+test('lesson 13: the restart file has to be read, not just named', () => {
+  const run = updating(...upgraded.slice(0, 4), 'echo reboot-required', 'ls /var/run/reboot-required');
+  assert.equal(run.step, 4);
+});
+
+test('lesson 13: other ways of restarting and fetching count', () => {
+  for (const boot of ['sudo reboot now', 'sudo systemctl reboot']) {
+    const run = updating(...upgraded, 'curl localhost', 'sudo systemctl enable nginx', boot);
+    assert.equal(run.step, 7, boot);
+    assert.ok(!run.asking, boot);
+    run.world.run('console', 'sudo curl localhost');
+    run.after();
+    assert.ok(run.asking, boot);
   }
 });

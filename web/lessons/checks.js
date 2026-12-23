@@ -8,7 +8,8 @@ export const PAGE = '/var/www/html/index.html';
 // A command that was typed (and, unless told otherwise, worked).
 export const ran = (world, pattern, test = e => e.exit === 0) => world.log.some(e => pattern.test(e.line.trim()) && test(e));
 
-export const content = (machine, path) => (machine.fs.exists(path) ? machine.fs.read(path, ROOT).trim() : null);
+// What a file says, or null when there is no file there (a directory is not one).
+export const content = (machine, path) => (machine.fs.exists(path) && machine.fs.stat(path, ROOT).type !== 'dir' ? machine.fs.read(path, ROOT).trim() : null);
 export const mode = (machine, path) => (machine.fs.exists(path) ? machine.fs.stat(path, ROOT).mode : 0);
 export const allows = (world, port) => world.server.firewall.rules.some(r => r.port === port && r.action === 'allow');
 
