@@ -37,4 +37,6 @@ export const solutions = {
     ...con('sudo tail -n 3 /var/log/nginx/access.log'), ...answer('b')],
   lesson13: () => [...con('sudo apt update', 'apt list --upgradable', 'cp /etc/nginx/nginx.conf nginx.conf.bak', 'sudo apt upgrade', 'y',
     'cat /var/run/reboot-required', 'sudo systemctl enable nginx', 'sudo reboot', 'curl localhost'), ...answer('b')],
+  lesson14: v => [...con(`echo ${v.note} > note.txt`, 'df -h', 'sudo du -h /var', 'sudo ls -lh /var/log/camera', 'sudo truncate -s 0 /var/log/camera/debug.log', 'sudo nano /etc/camera.conf'),
+    ['save', 'console', '/etc/camera.conf', 'level=info\n'], ...con(`echo ${v.note} > note.txt`), ...answer('b')],
 };

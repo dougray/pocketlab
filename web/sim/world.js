@@ -14,8 +14,9 @@ import ssh from './commands/ssh.js';
 import cron from './commands/cron.js';
 import tar from './commands/tar.js';
 import logs from './commands/logs.js';
+import disk from './commands/disk.js';
 
-const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh, ...cron, ...tar, ...logs }));
+const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh, ...cron, ...tar, ...logs, ...disk }));
 const ROOT = { name: 'root', groups: ['root'] };
 
 function machine(hostname, address, user, password) {
@@ -115,7 +116,7 @@ export class World {
         const old = ctx.machine.fs.read(path, ctx.actor);
         if (old) text = old.replace(/\n$/, '') + '\n' + text;
       }
-      ctx.machine.fs.write(path, text, ctx.actor);
+      ctx.machine.fs.write(path, text, ctx.actor, { keepBulk: append });
     } catch (e) {
       if (e instanceof SimError) return no(`bash: ${target}: ${e.message}`);
       throw e;
