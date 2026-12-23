@@ -25,6 +25,13 @@ const fail = code => { throw new SimError(code, MESSAGES[code]); };
 const MAX_FILE = 65536;
 const MAX_NODES = 2000;
 
+const GIB = 1024 ** 3;
+// The pretend disk: how big it is, and how much the system itself takes.
+const CAPACITY = 16 * GIB;
+const SYSTEM = 3 * GIB;
+// A file's size on the pretend disk. Huge files hold a little real text and claim the rest.
+const bytes = n => n.content.length + (n.bulk ?? 0);
+
 export function resolve(path, cwd, home) {
   let p = path;
   if (p === '~' || p.startsWith('~/')) p = home + p.slice(1);
@@ -57,6 +64,28 @@ export class FileSystem {
   constructor() {
     this.root = node('dir', { name: 'root', groups: ['root'] }, 0o755);
     this.count = 1;
+    this.capacity = CAPACITY;
+  }
+
+  used(n = this.root) {
+    if (n !== this.root && n.type !== 'dir') return bytes(n);
+    let total = n === this.root ? SYSTEM : 0;
+    for (const child of n.children.values()) total += this.used(child);
+    return total;
+  }
+
+  // Refuses anything that would need more room than the disk has left.
+  room(more) {
+    if (more > 0 && this.used() + more > this.capacity) fail('ENOSPC');
+  }
+
+  // Makes a file claim this much more room than the text it holds.
+  inflate(path, more) {
+    this.lookup(path, { name: 'root', groups: ['root'] }).bulk = more;
+  }
+
+  huge(path) {
+    return this.exists(path) && this.lookup(path, { name: 'root', groups: ['root'] }).bulk > 0;
   }
 
   // The node at an absolute path; every directory on the way needs x.
@@ -92,7 +121,7 @@ export class FileSystem {
 
   stat(path, actor) {
     const n = this.lookup(path, actor);
-    return { type: n.type, owner: n.owner, group: n.group, mode: n.mode, size: n.type === 'dir' ? 4096 : n.content.length };
+    return { type: n.type, owner: n.owner, group: n.group, mode: n.mode, size: n.type === 'dir' ? 4096 : bytes(n) };
   }
 
   list(path, actor) {
@@ -116,23 +145,28 @@ export class FileSystem {
     dir.children.set(name, child);
   }
 
-  write(path, text, actor, { append = false } = {}) {
+  write(path, text, actor, { append = false, keepBulk = append } = {}) {
     const { dir, name } = this.parent(path, actor);
     let file = dir.children.get(name);
     if (file && file.type === 'dir') fail('EISDIR');
     const content = append && file ? file.content + text : text;
     if (content.length > MAX_FILE) fail('ENOSPC');
+    const bulk = keepBulk && file ? file.bulk ?? 0 : 0;
     if (file) need(file, actor, 2);
-    else {
+    this.room(content.length + bulk - (file ? bytes(file) : 0));
+    if (!file) {
       file = node('file', actor, 0o644);
       this.add(dir, name, file, actor);
     }
     file.content = content;
+    if (bulk) file.bulk = bulk;
+    else delete file.bulk;
   }
 
   mkdir(path, actor, mode = 0o755) {
     const { dir, name } = this.parent(path, actor);
     if (dir.children.has(name)) fail('EEXIST');
+    this.room(1);
     this.add(dir, name, node('dir', actor, mode), actor);
   }
 
@@ -166,6 +200,7 @@ export class FileSystem {
     if (n.type === 'file') {
       need(n, actor, 4);
       copy.content = n.content;
+      if (n.bulk) copy.bulk = n.bulk;
     } else {
       need(n, actor, 5);
       for (const [name, child] of n.children) copy.children.set(name, this.clone(child, actor));
@@ -177,12 +212,16 @@ export class FileSystem {
     const source = this.lookup(from, actor);
     if (source.type === 'dir' && (to + '/').startsWith(from + '/')) fail('EINVAL');
     if (source.type === 'file') {
-      this.write(to, this.read(from, actor), actor);
+      const text = this.read(from, actor);
+      this.room(bytes(source) - (this.exists(to) ? this.used(this.lookup(to, actor)) : 0));
+      this.write(to, text, actor);
+      if (source.bulk) this.lookup(to, actor).bulk = source.bulk;
       return;
     }
     const { dir, name } = this.parent(to, actor);
     if (dir.children.has(name)) fail('EEXIST');
     if (this.count + this.size(source) > MAX_NODES) fail('ENOSPC');
+    this.room(this.used(source));
     const copy = this.clone(source, actor);
     this.add(dir, name, copy, actor);
     this.count += this.size(copy) - 1;
@@ -219,7 +258,7 @@ export class FileSystem {
   toJSON() {
     const pack = n => ({
       t: n.type, o: n.owner, g: n.group, m: n.mode,
-      ...(n.type === 'dir' ? { c: [...n.children].map(([name, child]) => [name, pack(child)]) } : { d: n.content }),
+      ...(n.type === 'dir' ? { c: [...n.children].map(([name, child]) => [name, pack(child)]) } : { d: n.content, ...(n.bulk ? { b: n.bulk } : {}) }),
     });
     return pack(this.root);
   }
@@ -231,7 +270,10 @@ export class FileSystem {
       count += 1;
       const n = { type: p.t, owner: p.o, group: p.g, mode: p.m };
       if (p.t === 'dir') n.children = new Map(p.c.map(([name, child]) => [name, unpack(child)]));
-      else n.content = String(p.d);
+      else {
+        n.content = String(p.d);
+        if (p.b) n.bulk = Number(p.b);
+      }
       return n;
     };
     fs.root = unpack(json);
