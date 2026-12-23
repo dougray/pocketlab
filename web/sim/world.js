@@ -30,7 +30,7 @@ function machine(hostname, address, user, password) {
   fs.write('/etc/os-release', 'PRETTY_NAME="Pocketlab pretend Linux (Debian style)"\nID=debian\n', ROOT);
   fs.mkdir('/home/' + user, ROOT, 0o755);
   fs.chown('/home/' + user, user, user, ROOT);
-  return { hostname, address, fs, users: accounts, updated: false, installed: [], services: {}, firewall: { enabled: false, rules: [] }, known: [] };
+  return { hostname, address, fs, users: accounts, updated: false, updates: [], boots: 0, installed: [], services: {}, firewall: { enabled: false, rules: [] }, known: [] };
 }
 
 export class World {

@@ -35,4 +35,6 @@ export const solutions = {
     ['save', 'console', '/etc/nginx/nginx.conf', 'server {\n  listen 80;\n  root /var/www/html;\n}\n'],
     ...con('sudo systemctl start nginx', 'sudo grep 404 /var/log/nginx/access.log'), ...answer(v.missing),
     ...con('sudo tail -n 3 /var/log/nginx/access.log'), ...answer('b')],
+  lesson13: () => [...con('sudo apt update', 'apt list --upgradable', 'cp /etc/nginx/nginx.conf nginx.conf.bak', 'sudo apt upgrade', 'y',
+    'cat /var/run/reboot-required', 'sudo systemctl enable nginx', 'sudo reboot', 'curl localhost'), ...answer('b')],
 };

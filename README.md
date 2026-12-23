@@ -2,8 +2,8 @@
 
 ![Pocketlab](assets/logo.png)
 
-Learn to set up a basic Linux server, on an old phone. Twelve short lessons: looking around, files, users and `sudo`,
-permissions, installing software, services, SSH, serving a page behind a firewall, break-and-fix, scheduled jobs with cron, backups, and reading logs.
+Learn to set up a basic Linux server, on an old phone. Thirteen short lessons: looking around, files, users and `sudo`,
+permissions, installing software, services, SSH, serving a page behind a firewall, break-and-fix, scheduled jobs with cron, backups, reading logs, and updating the server.
 
 **Everything is pretend.** The server, the laptop, the network and SSH are simulated inside the page. There is no real
 Linux, nothing is sent anywhere, and nothing can be damaged. Never type a real password.
