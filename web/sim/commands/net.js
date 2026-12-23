@@ -6,9 +6,11 @@ import { writeLog } from './services.js';
 const WWW = { name: 'www-data', groups: ['www-data'] };
 
 // Whether the server's firewall lets a connection from another computer reach a port.
-export function reaches(machine, port) {
+// The first rule that matches wins, and anything no rule matches is refused.
+export function reaches(machine, port, from) {
   if (!machine.firewall.enabled) return true;
-  return machine.firewall.rules.some(r => r.port === port && r.action === 'allow');
+  const rule = machine.firewall.rules.find(r => r.port === port && (!r.from || r.from === from));
+  return rule?.action === 'allow';
 }
 
 const CODES = { forbidden: 403, missing: 404 };
@@ -29,7 +31,7 @@ export function visit(world, from, port, path = '/') {
   const server = world.server;
   const web = server.services.nginx;
   const wanted = port ?? web?.port ?? 80;
-  if (from !== server && !reaches(server, wanted)) return { ok: false, reason: 'timeout' };
+  if (from !== server && !reaches(server, wanted, from.address)) return { ok: false, reason: 'timeout' };
   if (!web?.active || web.port !== wanted) return { ok: false, reason: 'refused' };
   const file = '/var/www/html' + (path.endsWith('/') ? path + 'index.html' : path);
   if (file.split('/').includes('..')) return { ok: false, reason: 'missing' };
@@ -77,27 +79,90 @@ function ss(ctx, args) {
 
 const NAMED = new Map([['ssh', 22], ['openssh', 22], ['http', 80], ['nginx http', 80], ['https', 443]]);
 
+function portOf(what) {
+  const port = NAMED.get(String(what).toLowerCase()) ?? Number(/^(\d{1,5})(\/tcp)?$/.exec(what ?? '')?.[1]);
+  return port > 0 && port <= 65535 ? port : null;
+}
+
+const ADDRESS = /^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/;
+
+// "PORT", or "from ADDRESS to any port PORT".
+function described(words) {
+  if (words.length === 1) {
+    const port = portOf(words[0]);
+    return port ? { port } : null;
+  }
+  const [from, address, to, any, label, what] = words;
+  if (words.length !== 6 || from !== 'from' || to !== 'to' || any !== 'any' || label !== 'port' || !ADDRESS.test(address)) return null;
+  const port = portOf(what);
+  return port ? { port, from: address } : null;
+}
+
+const same = (a, b) => a.port === b.port && a.from === b.from;
+const wording = r => (r.from ? `${r.action} from ${r.from} to any port ${r.port}` : `${r.action} ${r.port}`);
+const BAD_RULE = 'ERROR: give a port number, ssh or http, or: from ADDRESS to any port NUMBER';
+
+function status(fw, how) {
+  if (!fw.enabled) return ok('Status: inactive');
+  const numbered = how === 'numbered';
+  const rows = fw.rules.map((r, i) => {
+    const number = numbered ? `[${String(i + 1).padStart(2)}] ` : '';
+    return `${number}${String(r.port).padEnd(8)} ${(r.action.toUpperCase() + (numbered ? ' IN' : '')).padEnd(9)} ${r.from ?? 'Anywhere'}`;
+  });
+  const head = `${numbered ? '     ' : ''}To       Action    From`;
+  const policy = how === 'verbose' ? ['Default: deny (incoming), allow (outgoing)'] : [];
+  return ok(['Status: active', ...policy, '', head, ...rows].join('\n'));
+}
+
+// Says what changed, and ends the laptop's login if the change shut it out.
+function changed(ctx, message) {
+  const { machine, world } = ctx;
+  const shut = machine.firewall.enabled && !reaches(machine, 22, world.laptop.address);
+  return ok(shut ? message + cutOff(ctx) : message);
+}
+
+function remove(ctx, words) {
+  const fw = ctx.machine.firewall;
+  const drop = at => {
+    fw.rules.splice(at, 1);
+    // as with real ufw, a login that is already open carries on; only new ones are judged
+    return ok('Rule deleted');
+  };
+  const missing = () => no('Could not delete non-existent rule');
+  if (words.length === 1 && /^\d+$/.test(words[0])) {
+    const rule = fw.rules[Number(words[0]) - 1];
+    if (!rule) return missing();
+    return ctx.ask(`Deleting:\n ${wording(rule)}\nProceed with operation (y|n)? `, {}, answer => {
+      if (!/^(y|yes)$/i.test(answer.trim())) return no('Aborted');
+      const at = fw.rules.indexOf(rule);
+      return at < 0 ? missing() : drop(at);
+    });
+  }
+  const [action, ...rest] = words;
+  const rule = (action === 'allow' || action === 'deny') && described(rest);
+  if (!rule) return no('usage: ufw delete NUMBER, or ufw delete allow|deny PORT', 2);
+  const at = fw.rules.findIndex(r => r.action === action && same(r, rule));
+  return at < 0 ? missing() : drop(at);
+}
+
 function ufw(ctx, args) {
   const blocked = needRoot(ctx, 'ERROR: You need to be root to run this script');
   if (blocked) return blocked;
   const { machine } = ctx;
   if (!machine.installed.includes('ufw')) return no('bash: ufw: command not found', 127);
   const fw = machine.firewall;
-  const [action, what] = args;
-  if (action === 'status') {
-    if (!fw.enabled) return ok('Status: inactive');
-    const rows = fw.rules.map(r => `${String(r.port).padEnd(10)} ${r.action.toUpperCase().padEnd(8)} Anywhere`);
-    return ok(['Status: active', '', 'To         Action   From', ...rows].join('\n'));
-  }
+  const [action, ...words] = args;
+  if (action === 'status') return status(fw, words[0]);
   if (action === 'allow' || action === 'deny') {
-    const port = NAMED.get(String(what).toLowerCase()) ?? Number(/^(\d{1,5})(\/tcp)?$/.exec(what ?? '')?.[1]);
-    if (!port || port > 65535) return no('ERROR: give a port number, or ssh or http');
-    fw.rules = fw.rules.filter(r => r.port !== port);
-    fw.rules.push({ port, action });
-    const lockedOut = fw.enabled && !reaches(machine, 22) && port === 22;
-    const out = fw.enabled ? 'Rule added' : 'Rules updated';
-    return ok(lockedOut ? out + cutOff(ctx) : out);
+    const rule = described(words);
+    if (!rule) return no(BAD_RULE);
+    const at = fw.rules.findIndex(r => same(r, rule));
+    if (at >= 0 && fw.rules[at].action === action) return ok('Skipping adding existing rule');
+    if (at < 0) fw.rules.push({ ...rule, action });
+    else fw.rules[at] = { ...rule, action };
+    return changed(ctx, fw.enabled ? 'Rule added' : 'Rules updated');
   }
+  if (action === 'delete') return remove(ctx, words);
   if (action === 'disable') {
     fw.enabled = false;
     return ok('Firewall stopped and disabled on system startup');
@@ -106,10 +171,10 @@ function ufw(ctx, args) {
     return ctx.ask('Command may disrupt existing ssh connections. Proceed with operation (y|n)? ', {}, answer => {
       if (!/^(y|yes)$/i.test(answer.trim())) return no('Aborted');
       fw.enabled = true;
-      return ok('Firewall is active and enabled on system startup' + (reaches(machine, 22) ? '' : cutOff(ctx)));
+      return changed(ctx, 'Firewall is active and enabled on system startup');
     });
   }
-  return no('usage: ufw allow|deny PORT, ufw enable|disable|status', 2);
+  return no('usage: ufw allow|deny PORT, ufw delete RULE, ufw enable|disable|status', 2);
 }
 
 // The firewall now blocks SSH: whoever is logged in from outside is gone.

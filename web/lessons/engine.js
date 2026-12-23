@@ -2,6 +2,7 @@
 // Copyright (C) 2026 dugcanlift
 // Runs a lesson: after every command, moves past each step the server now satisfies.
 import { World } from '../sim/world.js';
+import { reaches } from '../sim/commands/net.js';
 
 function random(seed) {
   let a = seed >>> 0;
@@ -16,7 +17,7 @@ function random(seed) {
 function lockedOut(world) {
   const { server, laptop } = world;
   const ssh = server.services.ssh;
-  if (server.firewall.enabled && !server.firewall.rules.some(r => r.port === 22 && r.action === 'allow')) return true;
+  if (!reaches(server, 22, laptop.address)) return true;
   return Boolean(ssh && ssh.passwords === false && !laptop.fs.exists('/home/you/.ssh/id_ed25519.pub'));
 }
 

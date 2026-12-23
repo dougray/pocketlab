@@ -39,4 +39,7 @@ export const solutions = {
     'cat /var/run/reboot-required', 'sudo systemctl enable nginx', 'sudo reboot', 'curl localhost'), ...answer('b')],
   lesson14: v => [...con(`echo ${v.note} > note.txt`, 'df -h', 'sudo du -h /var', 'sudo ls -lh /var/log/camera', 'sudo truncate -s 0 /var/log/camera/debug.log', 'sudo nano /etc/camera.conf'),
     ['save', 'console', '/etc/camera.conf', 'level=info\n'], ...con(`echo ${v.note} > note.txt`), ...answer('b')],
+  lesson15: v => [...con('sudo ufw status', 'sudo ss -tlnp'), ...answer(String(v.old[0])),
+    ...con(`sudo ufw delete allow ${v.old[0]}`, `sudo ufw delete allow ${v.old[1]}`, `sudo ufw allow from ${v.laptop} to any port 22`, 'sudo ufw delete allow 22'),
+    ...lap('ssh learner@pocket', 'yes', 'pocket', 'exit', 'curl pocket'), ...answer('b')],
 };
