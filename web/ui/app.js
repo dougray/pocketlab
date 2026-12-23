@@ -28,6 +28,7 @@ const ABOUT = {
   lesson10: 'Run a script on a timer with cron',
   lesson11: 'Pack, check and restore a backup',
   lesson12: 'Read the logs to find out why',
+  lesson13: 'Upgrade safely, then restart',
 };
 
 let run = null;
