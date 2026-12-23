@@ -125,7 +125,8 @@ function remove(ctx, words) {
   const fw = ctx.machine.firewall;
   const drop = at => {
     fw.rules.splice(at, 1);
-    return changed(ctx, 'Rule deleted');
+    // as with real ufw, a login that is already open carries on; only new ones are judged
+    return ok('Rule deleted');
   };
   const missing = () => no('Could not delete non-existent rule');
   if (words.length === 1 && /^\d+$/.test(words[0])) {
@@ -156,6 +157,7 @@ function ufw(ctx, args) {
     const rule = described(words);
     if (!rule) return no(BAD_RULE);
     const at = fw.rules.findIndex(r => same(r, rule));
+    if (at >= 0 && fw.rules[at].action === action) return ok('Skipping adding existing rule');
     if (at < 0) fw.rules.push({ ...rule, action });
     else fw.rules[at] = { ...rule, action };
     return changed(ctx, fw.enabled ? 'Rule added' : 'Rules updated');
