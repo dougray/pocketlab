@@ -30,7 +30,7 @@ export default {
     {
       task: v => `Move into the directory called ${v.dir}.`,
       hint: () => 'The command is short for "change directory"; give it the name.',
-      why: 'Two dots (..) mean the directory above; on its own the command takes you home.',
+      why: 'Typed with two dots (..) it goes up one directory. Typed on its own it takes you home.',
       check: (world, v) => world.session('console').cwd === `/home/learner/${v.dir}`,
     },
     {

@@ -18,14 +18,14 @@ export default {
     },
     {
       task: v => `Create a user called ${v.name}. Invent a password for practice, never a real one.`,
-      hint: () => 'The command reads "add user". Only the administrator may do this, so put sudo in front.',
+      hint: () => 'The command reads "add user". Only the administrator, an account called root, may do this. Putting sudo in front runs a command as root.',
       why: 'One account per person means you can see who did what, and remove one without touching the rest.',
       check: (world, v) => world.server.users.has(v.name),
     },
     {
       task: v => `Let ${v.name} act as administrator by adding them to the sudo group.`,
       hint: () => 'usermod changes a user. You need its options for "append" (-a) and "groups" (-G), then the group, then the user.',
-      why: 'Membership of the sudo group is what allows a user to run things as root. Without -a, their other groups would be replaced.',
+      why: 'Membership of the sudo group is what allows a user to run commands as root. A group is a named list of users. Without -a, their other groups would be replaced.',
       check: (world, v) => world.server.users.has(v.name) && world.server.users.canSudo(v.name),
     },
     {

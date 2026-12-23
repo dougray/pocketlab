@@ -30,7 +30,7 @@ export default {
     {
       task: v => `Switch to the laptop and log in to the server as ${v.name}. The password is ${v.password}. The server is called pocket.`,
       hint: () => 'The command is ssh, then the user, an @ sign and the server name. The first time, type yes to accept the server.',
-      why: 'The first-time question protects you: a changed fingerprint later would mean something is not the server you think it is.',
+      why: 'The first-time question protects you: if the server\'s fingerprint (its ID) changes later, it may not be the server you think it is.',
       check: world => remote(world),
     },
     {
@@ -40,7 +40,7 @@ export default {
       check: world => home(world),
     },
     {
-      task: () => 'On the laptop, make a key pair. A key is safer than a password. Press Enter at the passphrase questions.',
+      task: () => 'On the laptop, make a key pair. A key is safer than a password. When it asks for a passphrase (a password for the key), just press Enter.',
       hint: () => 'The program is named after SSH, with "keygen" (key generator) after a hyphen.',
       why: 'The private half stays on your laptop. Only the public half is ever given out.',
       check: world => content(world.laptop, KEY) !== null,

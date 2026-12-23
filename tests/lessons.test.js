@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are eleven lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 11);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 11);
+test('there are twelve lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 12);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 12);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -111,4 +111,22 @@ test('lesson 11: an archive missing a file does not count as the backup', () => 
   run.world.run('console', `tar -czf ${archive} ${dir}`);
   run.after();
   assert.equal(run.step, 1);
+});
+
+test('lesson 12: every line of the log is not the same as finding the 404s', () => {
+  const run = new LessonRun(LESSONS[11], { seed: 6 });
+  run.step = 3;
+  run.world.run('console', 'sudo cat /var/log/nginx/access.log');
+  run.after();
+  assert.ok(!run.asking);
+});
+
+test('lesson 12: any way of showing the last three lines counts', () => {
+  for (const line of ['sudo tail /var/log/nginx/access.log -n 3', 'sudo  tail  -n 3 "/var/log/nginx/access.log"', 'sudo tail -3 /var/log/nginx/access.log']) {
+    const run = new LessonRun(LESSONS[11], { seed: 6 });
+    run.step = 4;
+    run.world.run('console', line);
+    run.after();
+    assert.ok(run.asking, line);
+  }
 });

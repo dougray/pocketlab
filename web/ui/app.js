@@ -27,6 +27,7 @@ const ABOUT = {
   lesson9: 'Three faults. Find and fix them',
   lesson10: 'Run a script on a timer with cron',
   lesson11: 'Pack, check and restore a backup',
+  lesson12: 'Read the logs to find out why',
 };
 
 let run = null;
@@ -259,7 +260,7 @@ for (const name of ['console', 'laptop']) {
   });
 }
 $('visit').addEventListener('click', () => {
-  const got = run.world.visit();
+  const got = run.world.visit({ log: true });
   const why = {
     timeout: 'The browser waits, then gives up: the connection timed out.',
     refused: 'The browser says: connection refused.',
