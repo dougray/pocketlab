@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LessonRun } from '../web/lessons/engine.js';
+import { allows } from '../web/lessons/checks.js';
 import { LESSONS } from '../web/lessons/index.js';
 import { solutions } from './solutions.js';
 
@@ -193,6 +194,7 @@ test('lesson 13: other ways of restarting and fetching count', () => {
 });
 
 const con = (...lines) => lines.map(l => ['console', l]);
+const lap = (...lines) => lines.map(l => ['laptop', l]);
 const disk = () => new LessonRun(LESSONS[13], { seed: 4 });
 
 test('lesson14: starts with a full disk and a failing save', () => {
@@ -275,4 +277,49 @@ test('lesson15: rules deleted by number count too', () => {
   const run = wall();
   play(run, [...look(run.vars), ...con('sudo ufw delete 4', 'y', 'sudo ufw delete 2', 'y')]);
   assert.equal(run.step, 3);
+});
+
+test('lesson9: a rule for the wrong address, or behind a deny, does not open the port', () => {
+  for (const from of ['192.0.2.99', '192.0.2.20']) {
+    const run = new LessonRun(LESSONS[8], { seed: 3 });
+    play(run, [...lap(`curl pocket:${run.vars.port}`), ...con('sudo systemctl start nginx', 'sudo chmod 644 /var/www/html/index.html',
+      `sudo ufw allow from ${from} to any port ${run.vars.port}`)]);
+    assert.equal(run.step, 3, from);
+  }
+});
+
+test('lesson8: allowing SSH for the wrong address does not count', () => {
+  const run = new LessonRun(LESSONS[7], { seed: 3 });
+  run.world.run('console', 'sudo apt install -y ufw');
+  run.world.run('console', 'sudo ufw allow from 192.0.2.99 to any port 22');
+  assert.ok(!allows(run.world, 22));
+  run.world.run('console', 'sudo ufw allow from 192.0.2.20 to any port 22');
+  assert.ok(allows(run.world, 22));
+});
+
+const narrow = v => [...look(v), ...tidy(v), ...con(`sudo ufw allow from ${v.laptop} to any port 22`, 'sudo ufw delete allow 22')];
+
+test('lesson15: old logins and old visits prove nothing', () => {
+  const run = wall();
+  play(run, [...lap('curl pocket', 'ssh learner@pocket', 'yes', 'pocket'), ...narrow(run.vars)]);
+  assert.equal(run.step, 5);
+  play(run, lap('exit', 'ssh learner@pocket', 'pocket'));
+  assert.equal(run.step, 6);
+  assert.ok(!run.asking);
+});
+
+test('lesson15: the last tests only count with the firewall on', () => {
+  const run = wall();
+  play(run, [...narrow(run.vars), ...con('sudo ufw disable'), ...lap('ssh learner@pocket', 'yes', 'pocket', 'exit', 'curl pocket')]);
+  assert.equal(run.step, 5);
+});
+
+test('lesson15: a deny in the way is not progress, and leftovers must be deleted', () => {
+  const run = wall();
+  play(run, [...look(run.vars), ...con(...run.vars.old.map(p => `sudo ufw deny ${p}`))]);
+  assert.equal(run.step, 2);
+  play(run, con(...run.vars.old.map(p => `sudo ufw delete deny ${p}`), 'sudo ufw deny 22', `sudo ufw allow from ${run.vars.laptop} to any port 22`));
+  assert.equal(run.step, 3);
+  play(run, con('sudo ufw delete deny 22'));
+  assert.equal(run.step, 5);
 });

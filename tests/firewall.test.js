@@ -39,11 +39,14 @@ test('a rule can be for one address only', () => {
   assert.deepEqual(again.server.firewall, world.server.firewall);
 });
 
-test('removing the only way in ends a remote login', () => {
-  const { lap, world } = walled();
+test('deleting a rule keeps the open login but refuses new ones, and a repeat is skipped', () => {
+  const { con, lap, world } = walled();
   login(lap);
-  assert.match(lap('sudo ufw delete allow ssh').out, /Connection to pocket closed/);
-  assert.equal(world.session('laptop').machine, 'laptop');
+  assert.equal(lap('sudo ufw delete allow ssh').out, 'Rule deleted');
+  assert.equal(world.session('laptop').machine, 'server');
+  lap('exit');
+  assert.match(lap('ssh learner@pocket').out, /timed out/);
+  assert.match(con('sudo ufw allow 80').out, /Skipping adding existing rule/);
 });
 
 test('the first rule that matches wins, and verbose status shows the default', () => {
