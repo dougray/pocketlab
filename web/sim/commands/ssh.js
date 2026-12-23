@@ -18,7 +18,7 @@ function target(ctx, name, args) {
     return { error: no(`ssh: Could not resolve hostname ${host}: Name or service not known`, 255) };
   }
   if (ctx.machine === server) return { error: no('Pocketlab does not pretend that yet: ssh from the server to itself', 2) };
-  if (!reaches(server, 22)) return { error: no(`ssh: connect to host ${host} port 22: Connection timed out`, 255) };
+  if (!reaches(server, 22, ctx.machine.address)) return { error: no(`ssh: connect to host ${host} port 22: Connection timed out`, 255) };
   if (!server.services.ssh?.active) return { error: no(`ssh: connect to host ${host} port 22: Connection refused`, 255) };
   return { user, host };
 }

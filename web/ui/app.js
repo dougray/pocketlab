@@ -30,6 +30,7 @@ const ABOUT = {
   lesson12: 'Read the logs to find out why',
   lesson13: 'Upgrade safely, then restart',
   lesson14: 'Find what filled it',
+  lesson15: 'Close what should not be open',
 };
 
 let run = null;
