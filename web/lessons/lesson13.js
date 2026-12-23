@@ -10,8 +10,8 @@ const restarted = world => world.server.boots > 0 && mode(world.server, REQUIRED
 
 // The page was fetched, and it was after the last restart.
 const served = (world, v) => {
-  const boot = world.log.map(e => e.exit === 0 && /\breboot$/.test(e.line.trim())).lastIndexOf(true);
-  return world.log.slice(boot + 1).some(e => /^curl\b/.test(e.line.trim()) && e.out.includes(v.message));
+  const boot = world.log.map(e => e.exit === 0 && /\breboot( now)?$/.test(e.line.trim())).lastIndexOf(true);
+  return world.log.slice(boot + 1).some(e => /^(sudo\s+)?curl\b/.test(e.line.trim()) && e.out.includes(v.message));
 };
 
 export default {
@@ -48,7 +48,7 @@ export default {
       task: () => `Keep a copy of the web server's settings, ${CONFIG}, in your home, named nginx.conf.bak.`,
       hint: () => 'The copy command takes the file, then the new name.',
       why: 'If an update breaks something, you want the settings that worked.',
-      check: world => content(world.server, '/home/learner/nginx.conf.bak') === content(world.server, CONFIG),
+      check: world => content(world.server, CONFIG) !== null && content(world.server, '/home/learner/nginx.conf.bak') === content(world.server, CONFIG),
     },
     {
       task: () => 'Install the newer versions.',
@@ -57,10 +57,10 @@ export default {
       check: upgraded,
     },
     {
-      task: () => `Some updates only work after a restart. Debian says so by making the file ${REQUIRED}. Read it.`,
+      task: () => `Some updates, such as a new kernel, only work after a restart. This server leaves a note about it in ${REQUIRED}. Read it.`,
       hint: () => 'Use the same command you use to read any file.',
-      why: 'The kernel, the core of Linux, is one of these: the old one keeps running until the server restarts.',
-      check: world => ran(world, /reboot-required/) || (upgraded(world) && restarted(world)),
+      why: 'The kernel is the core of Linux: the old one keeps running until the server restarts. Not every system leaves this note, so after a new kernel, restart anyway.',
+      check: world => ran(world, /reboot-required/, e => e.out.includes('restart required')) || (upgraded(world) && restarted(world)),
     },
     {
       task: () => 'Before you restart: make sure the web server will start again by itself.',

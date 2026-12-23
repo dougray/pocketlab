@@ -127,6 +127,7 @@ function status(ctx, name) {
 function systemctl(ctx, args) {
   const { flags, rest } = options('systemctl', args, { now: 'now' });
   const [action, given] = rest;
+  if (action === 'reboot' && !given) return reboot(ctx, []);
   const changes = ['start', 'stop', 'restart', 'reload', 'enable', 'disable'];
   if (!given || ![...changes, 'status', 'is-active', 'is-enabled'].includes(action)) {
     return no('usage: systemctl status|start|stop|restart|enable|disable SERVICE', 2);
@@ -166,7 +167,8 @@ function journalctl(ctx, args) {
 }
 
 // Restarting the server: logins end, and only the services set to start at boot come back.
-function reboot(ctx) {
+function reboot(ctx, args) {
+  if (args.join(' ') && args.join(' ') !== 'now') return no('usage: reboot', 2);
   const blocked = needRoot(ctx, 'Failed to reboot the system: Interactive authentication required.');
   if (blocked) return blocked;
   const { machine, world, screen } = ctx;

@@ -57,3 +57,10 @@ test('a restart typed over ssh ends that login', () => {
   assert.equal(world.session('laptop').machine, 'laptop');
   assert.match(lap('sudo reboot').out, /laptop/);
 });
+
+test('asking reboot for help does not restart the server', () => {
+  const { con, world } = stale();
+  assert.notEqual(con('sudo reboot --help').exit, 0);
+  assert.equal(world.server.boots, 0);
+  assert.match(con('systemctl reboot').out, /authentication required/i);
+});
