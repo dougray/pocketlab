@@ -24,6 +24,18 @@ test('df shows how full the disk is', () => {
   assert.match(full().con('df -h').out, /16G\s+16G\s+0\s+100% \//);
 });
 
+test('df takes a path, as people often type it', () => {
+  const { con } = setup();
+  assert.match(con('df -h /').out, /\/dev\/root/);
+  assert.match(con('df -h nowhere').out, /No such file/);
+});
+
+test('a full disk has no room for a directory, and nano checks permission first', () => {
+  const { con } = full();
+  assert.match(con('mkdir x').out, /No space left on device/);
+  assert.match(con(`nano ${BIG}`).out, /Permission denied/);
+});
+
 test('du adds up directories and needs permission to look inside', () => {
   const { con } = full();
   const out = con('sudo du -h /var').out;
