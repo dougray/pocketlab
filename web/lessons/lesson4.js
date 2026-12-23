@@ -26,7 +26,7 @@ export default {
     },
     {
       task: v => `Anyone can read ${v.secret}. Make it readable and writable by you only.`,
-      hint: () => 'chmod changes the mode. Read is 4 and write is 2, and there is one digit each for owner, group and others.',
+      hint: () => 'chmod changes a file\'s permissions, also called its mode. Read is 4 and write is 2, and there is one digit each for owner, group and others.',
       why: '600 means read and write for the owner, nothing for anyone else. Private files and keys should look like this.',
       check: (world, v) => mode(world.server, home(v.secret)) === 0o600,
     },
@@ -45,7 +45,7 @@ export default {
     {
       task: () => 'Now try to read that file yourself, and see what happens.',
       hint: () => 'Use the same command you use to read any file.',
-      why: '"Permission denied" is Linux doing its job. Check the owner and mode before reaching for sudo.',
+      why: '"Permission denied" is Linux doing its job. Check who owns the file and its permissions before reaching for sudo.',
       check: (world, v) => world.log.some(e => e.line.includes(v.secret) && /Permission denied/.test(e.out) && /^cat\b/.test(e.line.trim())),
       question: {
         ask: () => 'Name a user who can still read that file.',

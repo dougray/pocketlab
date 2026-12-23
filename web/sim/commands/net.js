@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
 import { needRoot, no, ok, options } from '../shell.js';
+import { writeLog } from './services.js';
 
 const WWW = { name: 'www-data', groups: ['www-data'] };
 
@@ -8,6 +9,19 @@ const WWW = { name: 'www-data', groups: ['www-data'] };
 export function reaches(machine, port) {
   if (!machine.firewall.enabled) return true;
   return machine.firewall.rules.some(r => r.port === port && r.action === 'allow');
+}
+
+const CODES = { forbidden: 403, missing: 404 };
+
+// Writes down a request the web server answered. Its pretend clock moves a minute each time.
+export function logVisit(server, from, path, got) {
+  if (got.reason === 'refused' || got.reason === 'timeout') return;
+  const file = '/var/log/nginx/access.log';
+  const old = server.fs.exists(file) ? server.fs.read(file, { name: 'root', groups: ['root'] }) : '';
+  const last = [...old.matchAll(/ (\d\d):(\d\d) "/g)].pop();
+  const minutes = last ? (Number(last[1]) * 60 + Number(last[2]) + 1) % 1440 : 540;
+  const time = [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
+  writeLog(server, 'access.log', `${from} ${time} "GET ${path.slice(0, 100)}" ${got.ok ? 200 : CODES[got.reason]}`);
 }
 
 // What `from` sees when it asks the server for a web page.
@@ -42,6 +56,7 @@ function curl(ctx, args) {
   const refused = no(`curl: (7) Failed to connect to ${host} port ${port}: Connection refused`, 7);
   if (target !== server) return refused;
   const got = visit(ctx.world, ctx.machine, port, path || '/');
+  logVisit(server, local ? '127.0.0.1' : ctx.machine.address, path || '/', got);
   if (got.ok) return ok(got.body.replace(/\n$/, ''));
   if (got.reason === 'refused') return refused;
   if (got.reason === 'timeout') return no(`curl: (28) Failed to connect to ${host} port ${port}: Connection timed out`, 28);
