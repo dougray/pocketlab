@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are fourteen lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 14);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 14);
+test('there are fifteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 15);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 15);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -249,4 +249,30 @@ test('lesson14: du from inside /var and a comment after the level are accepted',
   run.world.server.fs.write('/etc/camera.conf', 'level=info # quieter\n', { name: 'root', groups: ['root'] });
   play(run, con('true'));
   assert.equal(run.step, 6);
+});
+
+const wall = () => new LessonRun(LESSONS[14], { seed: 7 });
+const look = v => [...con('sudo ufw status', 'sudo ss -tlnp'), ['answer', String(v.old[0])]];
+const tidy = v => con(...v.old.map(port => `sudo ufw delete allow ${port}`));
+
+test('lesson15: deleting SSH before adding the laptop rule can be recovered from', () => {
+  const run = wall();
+  play(run, [...look(run.vars), ...tidy(run.vars), ...con('sudo ufw delete allow ssh')]);
+  assert.equal(run.step, 3);
+  play(run, con(`sudo ufw allow from ${run.vars.laptop} to any port 22`));
+  assert.equal(run.step, 5);
+});
+
+test('lesson15: turning the firewall off or deleting a needed rule does not count as tidy', () => {
+  for (const line of ['sudo ufw disable', 'sudo ufw delete allow 80']) {
+    const run = wall();
+    play(run, [...look(run.vars), ...con(line), ...tidy(run.vars)]);
+    assert.equal(run.step, 2, line);
+  }
+});
+
+test('lesson15: rules deleted by number count too', () => {
+  const run = wall();
+  play(run, [...look(run.vars), ...con('sudo ufw delete 4', 'y', 'sudo ufw delete 2', 'y')]);
+  assert.equal(run.step, 3);
 });

@@ -31,7 +31,7 @@ const MANUAL = {
   journalctl: 'journalctl -u SERVICE - read what a service has logged.',
   curl: 'curl URL - fetch a web page and print it.',
   ss: 'ss -tlnp - show which ports are being listened on.',
-  ufw: 'ufw allow|deny PORT, ufw enable|disable|status - the firewall (needs sudo).',
+  ufw: 'ufw status|enable|disable, ufw allow|deny PORT, ufw allow from ADDRESS to any port PORT, ufw delete allow PORT - the firewall (needs sudo).',
   ssh: 'ssh USER@HOST - log in to another computer.',
   'ssh-keygen': 'ssh-keygen - make a key pair, so you can log in without a password.',
   'ssh-copy-id': 'ssh-copy-id USER@HOST - give a computer your public key.',
