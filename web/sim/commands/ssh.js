@@ -111,7 +111,9 @@ function copyId(ctx, args) {
       const dir = users.home(t.user) + '/.ssh';
       if (!fs.exists(dir)) fs.mkdir(dir, actor, 0o700);
       const file = dir + '/authorized_keys';
-      fs.write(file, key + '\n', actor, { append: fs.exists(file) });
+      // a last line with no newline would otherwise swallow the new key
+      const old = fs.exists(file) ? fs.read(file, actor) : '';
+      fs.write(file, (old && !old.endsWith('\n') ? '\n' : '') + key + '\n', actor, { append: fs.exists(file) });
       fs.chmod(file, 0o600, actor);
       return ok('Number of key(s) added: 1');
     });

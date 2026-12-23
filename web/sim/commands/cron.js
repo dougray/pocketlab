@@ -14,17 +14,28 @@ function spool(machine) {
 }
 
 function crontab(ctx, args) {
+  const { machine, session } = ctx;
+  // -u NAME works on another account's list, which only root may do
+  // -ru NAME is the same as -r -u NAME
+  args = args.flatMap(a => (/^-[ler]+u$/.test(a) ? [a.slice(0, -1), '-u'] : [a]));
+  const at = args.indexOf('-u');
+  let user = session.user;
+  if (at >= 0) {
+    if (ctx.actor.name !== 'root') return no('crontab: must be privileged to use -u');
+    user = args[at + 1];
+    if (!user || !machine.users.has(user)) return no(`crontab:  user \`${user ?? ''}' unknown`);
+    args = args.filter((_, i) => i !== at && i !== at + 1);
+  }
   const { flags } = options('crontab', args, { l: 'list', e: 'edit', r: 'remove' });
   if (flags.size !== 1) return no('usage: crontab -l (list), -e (edit) or -r (remove)');
-  const { machine, session } = ctx;
-  const path = '/var/spool/cron/crontabs/' + session.user;
+  const path = '/var/spool/cron/crontabs/' + user;
   const has = machine.fs.exists(path);
   if (flags.has('edit')) {
     spool(machine);
     session.editing = { path, as: 'root' };
     return { out: '', exit: 0, edit: { path, text: has ? machine.fs.read(path, ROOT) : HEADER } };
   }
-  if (!has) return no('no crontab for ' + session.user);
+  if (!has) return no('no crontab for ' + user);
   if (flags.has('remove')) {
     machine.fs.remove(path, ROOT);
     return ok();

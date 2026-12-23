@@ -68,8 +68,8 @@ function adduser(ctx, args) {
 function deluser(ctx, args) {
   const blocked = needRoot(ctx, 'deluser: Only root may remove a user or group from the system.');
   if (blocked) return blocked;
-  const [name] = options('deluser', args).rest;
-  const { users } = ctx.machine;
+  const { flags, rest: [name] } = options('deluser', args, { 'remove-home': 'home' });
+  const { users, fs } = ctx.machine;
   if (!name || !users.has(name)) return no(`deluser: The user '${name ?? ''}' does not exist.`);
   if (name === 'root') return no('deluser: root cannot be removed.');
   const open = Object.values(ctx.world.screens).some(stack => stack.some(s => ctx.world[s.machine] === ctx.machine && s.user === name));
@@ -77,13 +77,37 @@ function deluser(ctx, args) {
   if (users.canSudo(name) && !users.names().some(n => n !== name && n !== 'root' && users.canSudo(n))) {
     return no('deluser: that is the only user who can use sudo; you would lock yourself out.');
   }
+  const jobs = '/var/spool/cron/crontabs/' + name;
+  if (fs.exists(jobs)) fs.remove(jobs, ROOT);
+  const home = users.home(name);
+  const removeHome = flags.has('home') && fs.exists(home);
+  if (removeHome) fs.remove(home, ROOT, { recursive: true });
   users.remove(name);
-  return ok(`Removing user '${name}' ...`);
+  return ok((removeHome ? `Removing files ...\n` : '') + `Removing user '${name}' ...`);
+}
+
+// The lower-level twin of deluser. It says nothing when it works.
+function userdel(ctx, args) {
+  const { flags, rest } = options('userdel', args, { r: 'remove', remove: 'remove' });
+  const result = deluser(ctx, [...(flags.has('remove') ? ['--remove-home'] : []), ...rest]);
+  return result.exit ? no(result.out.replace('deluser:', 'userdel:')) : ok();
+}
+
+function groups(ctx, args) {
+  const name = args[0] ?? ctx.actor.name;
+  if (!ctx.machine.users.has(name)) return no(`groups: '${name}': no such user`);
+  const list = ctx.machine.users.actor(name).groups.join(' ');
+  return ok(args[0] ? `${name} : ${list}` : list);
 }
 
 function usermod(ctx, args) {
   const blocked = needRoot(ctx, 'usermod: Permission denied.');
   if (blocked) return blocked;
+  if (args[0] === '-L' || args[0] === '-U') {
+    if (!ctx.machine.users.has(args[1])) return no(`usermod: user '${args[1] ?? ''}' does not exist`);
+    ctx.machine.users.setLocked(args[1], args[0] === '-L');
+    return ok();
+  }
   const { flags, rest } = options('usermod', args, { a: 'append', G: 'groups' });
   const [group, name] = rest;
   if (!flags.has('append') || !flags.has('groups') || !name) return no('usage: usermod -aG GROUP USER');
@@ -93,7 +117,15 @@ function usermod(ctx, args) {
 }
 
 function passwd(ctx, args) {
-  const name = args[0] ?? ctx.actor.name;
+  const { flags, rest } = options('passwd', args, { l: 'lock', u: 'unlock', lock: 'lock', unlock: 'unlock' });
+  if (flags.size) {
+    if (ctx.actor.name !== 'root') return no('passwd: Permission denied.');
+    if (flags.size > 1 || !rest[0]) return no('usage: passwd -l USER (lock) or passwd -u USER (unlock)');
+    if (!ctx.machine.users.has(rest[0])) return no(`passwd: user '${rest[0]}' does not exist`);
+    ctx.machine.users.setLocked(rest[0], flags.has('lock'));
+    return ok('passwd: password expiry information changed.');
+  }
+  const name = rest[0] ?? ctx.actor.name;
   if (!ctx.machine.users.has(name)) return no(`passwd: user '${name}' does not exist`);
   if (name !== ctx.actor.name && ctx.actor.name !== 'root') return no(`passwd: You may not view or modify password information for ${name}.`);
   return newPassword(ctx, name, () => ok('passwd: password updated successfully'));
@@ -185,6 +217,8 @@ export default {
   sudo,
   adduser,
   deluser,
+  userdel,
+  groups,
   usermod,
   passwd,
   su,
@@ -194,8 +228,10 @@ export default {
   chown,
   whoami: ctx => ok(ctx.actor.name),
   id: (ctx, args) => {
-    const name = args[0] ?? ctx.actor.name;
+    const names = args[0] === '-Gn';
+    const name = args[names ? 1 : 0] ?? ctx.actor.name;
     if (!ctx.machine.users.has(name)) return no(`id: '${name}': no such user`);
+    if (names) return ok(ctx.machine.users.actor(name).groups.join(' '));
     return ok(`user=${name} groups=${ctx.machine.users.actor(name).groups.join(',')}`);
   },
 };
