@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are thirteen lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 13);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 13);
+test('there are fourteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 14);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 14);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -190,4 +190,63 @@ test('lesson 13: other ways of restarting and fetching count', () => {
     run.after();
     assert.ok(run.asking, boot);
   }
+});
+
+const con = (...lines) => lines.map(l => ['console', l]);
+const disk = () => new LessonRun(LESSONS[13], { seed: 4 });
+
+test('lesson14: starts with a full disk and a failing save', () => {
+  const run = disk();
+  assert.match(run.world.run('console', 'df -h').out, /100%/);
+  assert.match(run.world.run('console', `echo ${run.vars.note} > note.txt`).out, /No space left/);
+});
+
+test('lesson14: removing the big log works as well as emptying it', () => {
+  const run = disk();
+  const v = run.vars;
+  play(run, [...con(`echo ${v.note} > note.txt`, 'df -h', 'sudo du -h /var', 'sudo ls -lh /var/log/camera', 'sudo rm /var/log/camera/debug.log')]);
+  assert.equal(run.step, 5);
+});
+
+test('lesson14: freeing the room first does not leave the learner stuck', () => {
+  const run = disk();
+  play(run, con('sudo truncate -s 0 /var/log/camera/debug.log'));
+  assert.equal(run.step, 5);
+});
+
+test('lesson14: deleting the photos is not enough, and debug must really be off', () => {
+  const run = disk();
+  play(run, [...con(`echo ${run.vars.note} > note.txt`, 'df -h', 'sudo du -h /var', 'sudo ls -lh /var/log/camera', 'sudo rm /var/backups/photos.tar.gz')]);
+  assert.equal(run.step, 4);
+  play(run, con('sudo truncate -s 0 /var/log/camera/debug.log'));
+  assert.equal(run.step, 5);
+  run.world.server.fs.write('/etc/camera.conf', '# level=info\nlevel=debug\n', { name: 'root', groups: ['root'] });
+  play(run, con('true'));
+  assert.equal(run.step, 5);
+});
+
+test('lesson14: freeing a few bytes does not skip the looking', () => {
+  for (const line of ['sudo rm /etc/hostname', 'sudo rm /var/backups/photos.tar.gz']) {
+    const run = disk();
+    play(run, con(line));
+    assert.equal(run.step, 1, line);
+  }
+});
+
+test('lesson14: a failed save in the editor counts as seeing the full disk', () => {
+  const run = disk();
+  run.world.run('console', 'nano note.txt');
+  assert.match(run.world.save('console', '/home/learner/note.txt', 'x\n').out, /No space left/);
+  run.after();
+  assert.equal(run.step, 1);
+});
+
+test('lesson14: du from inside /var and a comment after the level are accepted', () => {
+  const run = disk();
+  play(run, con(`echo ${run.vars.note} > note.txt`, 'df -h /', 'cd /var', 'sudo du -h'));
+  assert.equal(run.step, 3);
+  play(run, con('sudo truncate -s 0 /var/log/camera/debug.log'));
+  run.world.server.fs.write('/etc/camera.conf', 'level=info # quieter\n', { name: 'root', groups: ['root'] });
+  play(run, con('true'));
+  assert.equal(run.step, 6);
 });
