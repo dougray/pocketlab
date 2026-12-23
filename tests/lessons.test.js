@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are thirteen lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 13);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 13);
+test('there are fourteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 14);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 14);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -190,4 +190,37 @@ test('lesson 13: other ways of restarting and fetching count', () => {
     run.after();
     assert.ok(run.asking, boot);
   }
+});
+
+const con = (...lines) => lines.map(l => ['console', l]);
+const disk = () => new LessonRun(LESSONS[13], { seed: 4 });
+
+test('lesson14: starts with a full disk and a failing save', () => {
+  const run = disk();
+  assert.match(run.world.run('console', 'df -h').out, /100%/);
+  assert.match(run.world.run('console', `echo ${run.vars.note} > note.txt`).out, /No space left/);
+});
+
+test('lesson14: removing the big log works as well as emptying it', () => {
+  const run = disk();
+  const v = run.vars;
+  play(run, [...con(`echo ${v.note} > note.txt`, 'df -h', 'sudo du -h /var', 'sudo ls -lh /var/log/camera', 'sudo rm /var/log/camera/debug.log')]);
+  assert.equal(run.step, 5);
+});
+
+test('lesson14: freeing the room first does not leave the learner stuck', () => {
+  const run = disk();
+  play(run, con('sudo truncate -s 0 /var/log/camera/debug.log'));
+  assert.equal(run.step, 5);
+});
+
+test('lesson14: deleting the photos is not enough, and debug must really be off', () => {
+  const run = disk();
+  play(run, [...con(`echo ${run.vars.note} > note.txt`, 'df -h', 'sudo du -h /var', 'sudo ls -lh /var/log/camera', 'sudo rm /var/backups/photos.tar.gz')]);
+  assert.equal(run.step, 4);
+  play(run, con('sudo truncate -s 0 /var/log/camera/debug.log'));
+  assert.equal(run.step, 5);
+  run.world.server.fs.write('/etc/camera.conf', '# level=info\nlevel=debug\n', { name: 'root', groups: ['root'] });
+  play(run, con('true'));
+  assert.equal(run.step, 5);
 });

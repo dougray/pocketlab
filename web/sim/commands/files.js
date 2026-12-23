@@ -2,10 +2,11 @@
 // Copyright (C) 2026 dugcanlift
 import { SimError } from '../fs.js';
 import { no, ok, options, pathOf } from '../shell.js';
+import { human } from './disk.js';
 
 const MANUAL = {
   pwd: 'pwd - print the name of the working directory (where you are).',
-  ls: 'ls [-l] [-a] [DIR] - list what is in a directory. -l gives details, -a shows hidden names.',
+  ls: 'ls [-l] [-a] [-h] [DIR] - list what is in a directory. -l gives details, -a shows hidden names, -h sizes you can read.',
   cd: 'cd [DIR] - change directory. cd .. goes up, cd on its own goes home.',
   cat: 'cat FILE - show what is inside a file.',
   head: 'head [-n NUMBER] FILE - show the first lines of a file.',
@@ -35,6 +36,9 @@ const MANUAL = {
   'ssh-keygen': 'ssh-keygen - make a key pair, so you can log in without a password.',
   'ssh-copy-id': 'ssh-copy-id USER@HOST - give a computer your public key.',
   tar: 'tar -czf ARCHIVE NAME... packs files into an archive; -tzf lists one; -xzf unpacks it here.',
+  df: 'df [-h] - show how full the disk is. -h gives sizes you can read.',
+  du: 'du [-s] [-h] DIR - show how much room each directory takes. -s gives only the total.',
+  truncate: 'truncate -s 0 FILE - empty a file without removing it.',
   crontab: 'crontab -l | -e | -r - list, edit or remove your scheduled jobs (cron).',
   exit: 'exit - leave the current login.',
 };
@@ -85,7 +89,7 @@ function ls(ctx, args) {
       for (const n of names) {
         const full = info.type === 'dir' ? pathOf({ ...ctx, session: { ...ctx.session, cwd: path } }, n.startsWith('~') ? './' + n : n) : path;
         const s = fs.stat(full, ctx.actor);
-        out.push(`${modeString(s.type, s.mode)} 1 ${s.owner} ${s.group} ${String(s.size).padStart(5)} ${n}`);
+        out.push(`${modeString(s.type, s.mode)} 1 ${s.owner} ${s.group} ${String(flags.has('human') ? human(s.size) : s.size).padStart(5)} ${n}`);
       }
     } catch (e) {
       errors.push(`ls: cannot access '${name}': ${reason(e)}`);
@@ -190,6 +194,7 @@ function nano(ctx, args) {
   if (rest.length !== 1) return no('nano: give it one file to edit');
   const path = pathOf(ctx, rest[0]);
   let text = '';
+  if (ctx.machine.fs.huge(path)) return no(`nano: ${rest[0]}: file too large to edit here`);
   try {
     text = ctx.machine.fs.read(path, ctx.actor);
   } catch (e) {
