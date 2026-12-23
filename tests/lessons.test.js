@@ -15,9 +15,9 @@ function play(run, actions) {
   }
 }
 
-test('there are twelve lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 12);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 12);
+test('there are thirteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 13);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 13);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -129,4 +129,37 @@ test('lesson 12: any way of showing the last three lines counts', () => {
     run.after();
     assert.ok(run.asking, line);
   }
+});
+
+const updating = (...lines) => {
+  const run = new LessonRun(LESSONS[12], { seed: 6 });
+  for (const line of lines) { run.world.run('console', line); run.after(); }
+  return run;
+};
+const upgraded = ['sudo apt update', 'apt list --upgradable', 'cp /etc/nginx/nginx.conf nginx.conf.bak', 'sudo apt upgrade -y', 'cat /var/run/reboot-required'];
+
+test('lesson 13: restarting without enabling the web server leaves it to be fixed', () => {
+  const run = updating(...upgraded, 'sudo reboot');
+  assert.equal(run.step, 5);
+  for (const line of ['sudo systemctl enable nginx']) { run.world.run('console', line); run.after(); }
+  assert.equal(run.step, 7);
+  run.world.run('console', 'curl localhost');
+  run.after();
+  assert.ok(!run.asking);
+  for (const line of ['sudo systemctl start nginx', 'curl localhost']) { run.world.run('console', line); run.after(); }
+  assert.ok(run.asking);
+});
+
+test('lesson 13: a page fetched before the restart does not prove it came back', () => {
+  const run = updating(...upgraded, 'curl localhost', 'sudo systemctl enable nginx');
+  assert.equal(run.step, 6);
+  run.world.run('console', 'sudo reboot');
+  run.after();
+  assert.equal(run.step, 7);
+  assert.ok(!run.asking);
+});
+
+test('lesson 13: a restart before the upgrade does not count as the restart after it', () => {
+  const run = updating('sudo systemctl enable nginx', 'sudo reboot', ...upgraded);
+  assert.equal(run.step, 6);
 });

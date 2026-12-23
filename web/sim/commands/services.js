@@ -165,4 +165,26 @@ function journalctl(ctx, args) {
   return ok(name ? ctx.machine.services[name].log.join('\n') : '-- No entries --');
 }
 
-export default { systemctl, journalctl };
+// Restarting the server: logins end, and only the services set to start at boot come back.
+function reboot(ctx) {
+  const blocked = needRoot(ctx, 'Failed to reboot the system: Interactive authentication required.');
+  if (blocked) return blocked;
+  const { machine, world, screen } = ctx;
+  if (machine !== world.server) return no('Pocketlab does not restart the laptop. To restart the server, type this on its own screen or after logging in to it.', 2);
+  for (const [name, service] of Object.entries(machine.services)) {
+    stopService(machine, name);
+    service.failed = false;
+    if (service.enabled) startService(machine, name);
+  }
+  if (machine.fs.exists('/var/run/reboot-required')) machine.fs.remove('/var/run/reboot-required', ROOT);
+  machine.boots = (machine.boots ?? 0) + 1;
+  world.dropRemote('laptop');
+  const [local] = world.screens.console;
+  world.screens.console.length = 1;
+  Object.assign(local, { cwd: machine.users.home(local.user), sudoOk: false });
+  return ok(screen === 'laptop'
+    ? 'Connection to pocket closed by remote host.\nThe server is restarting. Log in again when you need it.'
+    : 'The server is restarting... done. You are logged in again.');
+}
+
+export default { systemctl, journalctl, reboot };

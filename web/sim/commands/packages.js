@@ -42,18 +42,48 @@ function install(ctx, names) {
   return ok(lines.join('\n'));
 }
 
+const NOTHING = '0 upgraded, 0 newly installed, 0 to remove.';
+
+// Newer versions waiting to be installed. Nobody knows about them until the list is refreshed.
+const waiting = machine => (machine.updated ? machine.updates ?? [] : []);
+
+function upgrade(machine) {
+  const done = machine.updates;
+  machine.updates = [];
+  // a new kernel is only used after a restart, and Debian leaves this file to say so
+  if (done.some(u => u.name.startsWith('linux-image'))) {
+    const { fs } = machine;
+    for (const dir of ['/var', '/var/run']) if (!fs.exists(dir)) fs.mkdir(dir, ROOT);
+    fs.write('/var/run/reboot-required', '*** System restart required ***\n', ROOT);
+  }
+  return ok([...done.map(u => `Setting up ${u.name} (${u.to}) ...`), `${done.length} upgraded, 0 newly installed, 0 to remove.`].join('\n'));
+}
+
 function apt(ctx, args) {
-  const { flags, rest } = options('apt', args, { y: 'yes', yes: 'yes' });
+  const { flags, rest } = options('apt', args, { y: 'yes', yes: 'yes', upgradable: 'upgradable' });
   const [action, ...names] = rest;
-  if (!['update', 'install', 'remove'].includes(action)) return no('usage: apt update | install NAME | remove NAME', 2);
+  if (!['update', 'install', 'remove', 'upgrade', 'list'].includes(action)) return no('usage: apt update | upgrade | list --upgradable | install NAME | remove NAME', 2);
+  if (action === 'list') {
+    if (!flags.has('upgradable')) return no('usage: apt list --upgradable', 2);
+    return ok(['Listing... Done', ...waiting(ctx.machine).map(u => `${u.name}/stable ${u.to} arm64 [upgradable from: ${u.from}]`)].join('\n'));
+  }
   const blocked = needRoot(ctx, 'E: Could not open lock file - open (13: Permission denied)\nE: Are you root?');
   if (blocked) return blocked;
   const { machine } = ctx;
   if (action === 'update') {
     machine.updated = true;
-    return ok('Hit: pretend Debian stable InRelease\nReading package lists... Done');
+    const count = waiting(machine).length;
+    const news = count ? `${count} packages can be upgraded. Run 'apt list --upgradable' to see them.` : 'All packages are up to date.';
+    return ok(`Hit: pretend Debian stable InRelease\nReading package lists... Done\n${news}`);
   }
-  if (!names.length) return ok('0 upgraded, 0 newly installed, 0 to remove.');
+  if (action === 'upgrade') {
+    const list = waiting(machine);
+    if (!list.length) return ok(NOTHING);
+    if (flags.has('yes')) return upgrade(machine);
+    return ctx.ask(`The following packages will be upgraded:\n  ${list.map(u => u.name).join(' ')}\nDo you want to continue? [Y/n] `, {}, answer =>
+      (/^(y|yes)?$/i.test(answer.trim()) ? upgrade(machine) : no('Abort.')));
+  }
+  if (!names.length) return ok(NOTHING);
   for (const name of names) {
     if (!PACKAGES.has(name) || !machine.updated) return no(`Reading package lists... Done\nE: Unable to locate package ${name}`, 100);
   }
