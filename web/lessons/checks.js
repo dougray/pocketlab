@@ -11,7 +11,9 @@ export const ran = (world, pattern, test = e => e.exit === 0) => world.log.some(
 // What a file says, or null when there is no file there (a directory is not one).
 export const content = (machine, path) => (machine.fs.exists(path) && machine.fs.stat(path, ROOT).type !== 'dir' ? machine.fs.read(path, ROOT).trim() : null);
 export const mode = (machine, path) => (machine.fs.exists(path) ? machine.fs.stat(path, ROOT).mode : 0);
-export const allows = (world, port) => world.server.firewall.rules.some(r => r.port === port && r.action === 'allow');
+// The first rule for this port that applies to the laptop, whether or not the firewall is on yet.
+export const allows = (world, port) => world.server.firewall.rules
+  .find(r => r.port === port && (!r.from || r.from === world.laptop.address))?.action === 'allow';
 
 // Sets up a lesson's starting point by typing commands on the server's screen.
 export function prepare(world, lines) {
