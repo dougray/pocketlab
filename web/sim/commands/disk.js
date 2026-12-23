@@ -18,11 +18,16 @@ export function human(size) {
 
 function df(ctx, args) {
   const { flags, rest } = options('df', args, { h: 'human' });
-  if (rest.length) return no('usage: df [-h]', 2);
   const { fs } = ctx.machine;
+  // there is only one disk, so any path that exists is on it
+  for (const name of rest) {
+    if (!fs.exists(pathOf(ctx, name))) return no(`df: ${name}: No such file or directory`);
+  }
   const used = fs.used();
   const show = n => (flags.has('human') ? human(n) : String(Math.ceil(n / 1024)));
-  const row = (a, b, c, d, e, f) => `${a.padEnd(12)}${b.padStart(9)} ${c.padStart(9)} ${d.padStart(9)} ${e.padStart(4)} ${f}`;
+  // narrow enough for a phone when the sizes are short
+  const width = flags.has('human') ? 5 : 9;
+  const row = (a, b, c, d, e, f) => `${a.padEnd(10)} ${b.padStart(width)} ${c.padStart(width)} ${d.padStart(width)} ${e.padStart(4)} ${f}`;
   return ok([
     row('Filesystem', flags.has('human') ? 'Size' : '1K-blocks', 'Used', 'Avail', 'Use%', 'Mounted on'),
     row('/dev/root', show(fs.capacity), show(used), show(Math.max(0, fs.capacity - used)), `${Math.min(100, Math.ceil((used / fs.capacity) * 100))}%`, '/'),

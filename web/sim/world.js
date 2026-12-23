@@ -175,8 +175,10 @@ export class World {
     try {
       m.fs.write(path, text, m.users.actor(editing.as));
     } catch (e) {
-      if (e instanceof SimError) return no(`nano: ${path}: ${e.message}`);
-      throw e;
+      if (!(e instanceof SimError)) throw e;
+      const failed = no(`nano: ${path}: ${e.message}`);
+      this.record(screen, session, 'save ' + path, failed);
+      return failed;
     }
     this.record(screen, session, 'save ' + path, ok());
     return ok();

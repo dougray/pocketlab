@@ -194,9 +194,9 @@ function nano(ctx, args) {
   if (rest.length !== 1) return no('nano: give it one file to edit');
   const path = pathOf(ctx, rest[0]);
   let text = '';
-  if (ctx.machine.fs.huge(path)) return no(`nano: ${rest[0]}: file too large to edit here`);
   try {
     text = ctx.machine.fs.read(path, ctx.actor);
+    if (ctx.machine.fs.huge(path)) return no(`nano: ${rest[0]}: file too large to edit here`);
   } catch (e) {
     if (reason(e) && e.code !== 'ENOENT') return no(`nano: ${rest[0]}: ${e.message}`);
   }

@@ -166,6 +166,7 @@ export class FileSystem {
   mkdir(path, actor, mode = 0o755) {
     const { dir, name } = this.parent(path, actor);
     if (dir.children.has(name)) fail('EEXIST');
+    this.room(1);
     this.add(dir, name, node('dir', actor, mode), actor);
   }
 

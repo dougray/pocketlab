@@ -224,3 +224,29 @@ test('lesson14: deleting the photos is not enough, and debug must really be off'
   play(run, con('true'));
   assert.equal(run.step, 5);
 });
+
+test('lesson14: freeing a few bytes does not skip the looking', () => {
+  for (const line of ['sudo rm /etc/hostname', 'sudo rm /var/backups/photos.tar.gz']) {
+    const run = disk();
+    play(run, con(line));
+    assert.equal(run.step, 1, line);
+  }
+});
+
+test('lesson14: a failed save in the editor counts as seeing the full disk', () => {
+  const run = disk();
+  run.world.run('console', 'nano note.txt');
+  assert.match(run.world.save('console', '/home/learner/note.txt', 'x\n').out, /No space left/);
+  run.after();
+  assert.equal(run.step, 1);
+});
+
+test('lesson14: du from inside /var and a comment after the level are accepted', () => {
+  const run = disk();
+  play(run, con(`echo ${run.vars.note} > note.txt`, 'df -h /', 'cd /var', 'sudo du -h'));
+  assert.equal(run.step, 3);
+  play(run, con('sudo truncate -s 0 /var/log/camera/debug.log'));
+  run.world.server.fs.write('/etc/camera.conf', 'level=info # quieter\n', { name: 'root', groups: ['root'] });
+  play(run, con('true'));
+  assert.equal(run.step, 6);
+});

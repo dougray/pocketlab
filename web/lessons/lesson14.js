@@ -8,9 +8,11 @@ const NOTE = '/home/learner/note.txt';
 const PHOTOS = '/var/backups/photos.tar.gz';
 
 const full = world => world.server.fs.used() >= world.server.fs.capacity;
+// the big log has not been dealt with yet
+const piled = world => world.server.fs.huge(LOG);
 const quiet = world => {
   const text = content(world.server, CONFIG) ?? '';
-  return /^\s*level\s*=\s*(error|warn|info)\s*$/m.test(text) && !/^\s*level\s*=\s*debug\b/m.test(text);
+  return /^\s*level\s*=\s*(error|warn|info)\s*(#.*)?$/m.test(text) && !/^\s*level\s*=\s*debug\b/m.test(text);
 };
 
 export default {
@@ -42,24 +44,24 @@ export default {
       task: () => 'See how full the disk is.',
       hint: () => 'The command is short for "disk free". The option -h gives sizes you can read.',
       why: 'Use% says how full it is, and Avail how much room is left.',
-      check: world => ran(world, /^(sudo\s+)?df\b/) || !full(world),
+      check: world => ran(world, /^(sudo\s+)?df\b/) || !piled(world),
     },
     {
       task: () => 'Find what is taking the room. Look through the directories under /var, where logs and backups live.',
       hint: () => 'The command is short for "disk usage". Use -h again. Some directories are private, so put sudo in front.',
       why: 'Each line is a directory and everything in it. Follow the biggest number downwards.',
-      check: world => ran(world, /^(sudo\s+)?du\b/, e => e.exit === 0 && e.out.includes('/var/log/camera')) || !full(world),
+      check: world => ran(world, /^(sudo\s+)?du\b/, e => e.exit === 0 && e.out.includes('camera')) || !piled(world),
     },
     {
       task: () => 'Look inside the directory that takes the most, and see which file is so big.',
       hint: () => 'List it with details and readable sizes: ls takes the options -l and -h together.',
       why: 'Know what a file is before you touch it. A big file is not always a useless one: the photos are big too.',
-      check: world => ran(world, /^(sudo\s+)?(ls|du)\b/, e => e.exit === 0 && e.out.includes('debug.log')) || !full(world),
+      check: world => ran(world, /^(sudo\s+)?(ls|du)\b/, e => e.exit === 0 && e.out.includes('debug.log')) || !piled(world),
     },
     {
-      task: () => 'It is a log full of chatter. Empty it, without removing the file.',
+      task: () => 'It is a log full of chatter. Empty it, and give the room back.',
       hint: () => 'truncate cuts a file to a size. Ask for size 0 with -s, then name the file. It needs sudo.',
-      why: 'If a program still has a file open, removing it does not give the room back. Emptying it does.',
+      why: 'Emptying is the safer habit than removing: if a program still has a file open, removing it does not give the room back until that program restarts.',
       check: world => !full(world) && !world.server.fs.huge(LOG),
     },
     {
