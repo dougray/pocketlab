@@ -22,7 +22,12 @@ const MANUAL = {
   chmod: 'chmod MODE NAME - change permissions, for example u+x or 640.',
   chown: 'chown USER[:GROUP] NAME - change who owns something (needs sudo).',
   adduser: 'adduser NAME - create a user (needs sudo).',
-  usermod: 'usermod -aG GROUP USER - add a user to a group (needs sudo).',
+  passwd: 'passwd [USER] - change a password. passwd -l USER locks it, -u unlocks it (needs sudo). SSH keys still work.',
+  deluser: 'deluser [--remove-home] USER - remove an account, and with --remove-home its files too (needs sudo).',
+  id: 'id [USER] - show which groups an account is in.',
+  userdel: 'userdel [-r] USER - remove an account, and with -r its files too (needs sudo).',
+  groups: 'groups [USER] - list the groups an account is in.',
+  usermod: 'usermod -aG GROUP USER - add a user to a group. usermod -L USER locks the password, -U unlocks it (needs sudo).',
   sudo: 'sudo COMMAND - run one command as root, the all-powerful user.',
   su: 'su USER - become another user; exit comes back.',
   apt: 'apt update | upgrade | list --upgradable | install NAME | remove NAME - manage software (changes need sudo).',
@@ -39,7 +44,7 @@ const MANUAL = {
   df: 'df [-h] - show how full the disk is. -h gives sizes you can read.',
   du: 'du [-s] [-h] DIR - show how much room each directory takes. -s gives only the total.',
   truncate: 'truncate -s 0 FILE - empty a file without removing it.',
-  crontab: 'crontab -l | -e | -r - list, edit or remove your scheduled jobs (cron).',
+  crontab: 'crontab -l | -e | -r - list, edit or remove your scheduled jobs (cron). -u USER works on another account (needs sudo).',
   exit: 'exit - leave the current login.',
 };
 

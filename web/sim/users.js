@@ -20,7 +20,7 @@ export class Users {
   home(name) { return name === 'root' ? '/root' : '/home/' + name; }
 
   add(name) {
-    this.map.set(name, { groups: [name], pass: null });
+    this.map.set(name, { groups: [name], pass: null, locked: false });
   }
 
   remove(name) { this.map.delete(name); }
@@ -35,11 +35,16 @@ export class Users {
     return { name, groups: user ? [...user.groups] : [name] };
   }
 
-  setPassword(name, typed) { this.map.get(name).pass = token(name, typed); }
+  // A new password also unlocks, as on Linux.
+  setPassword(name, typed) { Object.assign(this.map.get(name), { pass: token(name, typed), locked: false }); }
+
+  // Locking stops the password working. SSH keys are a different door and still open.
+  setLocked(name, locked) { this.map.get(name).locked = locked; }
+  isLocked(name) { return Boolean(this.map.get(name)?.locked); }
 
   checkPassword(name, typed) {
     const user = this.map.get(name);
-    return Boolean(user && user.pass && user.pass === token(name, typed));
+    return Boolean(user && !user.locked && user.pass && user.pass === token(name, typed));
   }
 
   canSudo(name) { return name === 'root' || Boolean(this.map.get(name)?.groups.includes('sudo')); }
@@ -48,7 +53,7 @@ export class Users {
 
   static from(json) {
     const users = new Users();
-    users.map = new Map(json.map(([name, user]) => [name, { groups: [...user.groups], pass: user.pass }]));
+    users.map = new Map(json.map(([name, user]) => [name, { groups: [...user.groups], pass: user.pass, locked: Boolean(user.locked) }]));
     return users;
   }
 }

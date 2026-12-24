@@ -42,4 +42,8 @@ export const solutions = {
   lesson15: v => [...con('sudo ufw status', 'sudo ss -tlnp'), ...answer(String(v.old[0])),
     ...con(`sudo ufw delete allow ${v.old[0]}`, `sudo ufw delete allow ${v.old[1]}`, `sudo ufw allow from ${v.laptop} to any port 22`, 'sudo ufw delete allow 22'),
     ...lap('ssh learner@pocket', 'yes', 'pocket', 'exit', 'curl pocket'), ...answer('b')],
+  lesson16: v => [...con(`id ${v.name}`), ...answer('sudo'), ...con(`sudo passwd -l ${v.name}`, `sudo tar -czf ${v.name}.tar.gz /home/${v.name}`,
+    `sudo crontab -u ${v.name} -l`, `sudo crontab -u ${v.name} -r`, `sudo deluser --remove-home ${v.name}`, 'cat .ssh/authorized_keys'),
+    ...answer(v.name), ...con('nano .ssh/authorized_keys'), ['save', 'console', '/home/learner/.ssh/authorized_keys', v.mine + '\n'],
+    ...lap('ssh learner@pocket'), ...answer('a')],
 };
