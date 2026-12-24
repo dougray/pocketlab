@@ -46,4 +46,7 @@ export const solutions = {
     `sudo crontab -u ${v.name} -l`, `sudo crontab -u ${v.name} -r`, `sudo deluser --remove-home ${v.name}`, 'cat .ssh/authorized_keys'),
     ...answer(v.name), ...con('nano .ssh/authorized_keys'), ['save', 'console', '/home/learner/.ssh/authorized_keys', v.mine + '\n'],
     ...lap('ssh learner@pocket'), ...answer('a')],
+  lesson17: v => [...con(`tar -czf ${v.archive} ${v.dir}`, `sha256sum ${v.archive} > ${v.sums}`),
+    ...lap(`scp learner@pocket:${v.archive} learner@pocket:${v.sums} .`, `sha256sum -c ${v.sums}`),
+    ...con(`rm -r ${v.dir}`, `rm ${v.archive}`), ...lap(`scp ${v.archive} learner@pocket:`), ...con(`tar -xzf ${v.archive}`), ...answer('b')],
 };
