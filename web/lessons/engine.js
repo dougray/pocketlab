@@ -59,15 +59,24 @@ export class LessonRun {
 
   after() {
     const before = this.step;
-    while (!this.done && !this.asking && this.current.check(this.world, this.vars)) {
-      if (this.current.question) this.asking = true;
-      else this.advance();
+    for (;;) {
+      if (this.done) break;
+      // a question about something that has gone can no longer be answered, so it is dropped
+      const moot = Boolean(this.current.question?.moot?.(this.world, this.vars));
+      if (this.asking) {
+        if (!moot) break;
+        this.advance();
+      } else {
+        if (!this.current.check(this.world, this.vars)) break;
+        if (this.current.question && !moot) this.asking = true;
+        else this.advance();
+      }
     }
     return this.step !== before;
   }
 
   answer(text) {
-    if (!this.asking || !this.current.question.accept(text.trim().toLowerCase(), this.vars)) return false;
+    if (!this.asking || !this.current.question.accept(text.trim().toLowerCase(), this.vars, this.world)) return false;
     this.advance();
     this.after();
     return true;
