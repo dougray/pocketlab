@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
 import { needRoot, no, ok, options } from '../shell.js';
-import { startService } from './services.js';
+import { daemonReload, startService } from './services.js';
 
 const ROOT = { name: 'root', groups: ['root'] };
 export const SSHD_CONFIG = 'Port 22\nPermitRootLogin no\nPasswordAuthentication yes\n';
@@ -36,6 +36,8 @@ function install(ctx, names) {
     lines.push(`Setting up ${name} ...`);
     if (service) {
       machine.services[service] = { active: false, enabled: true, log: [], broken: null };
+      // installing reads the units again, so settings left from before apply
+      daemonReload(machine);
       startService(machine, service);
     }
   }
