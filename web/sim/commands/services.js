@@ -166,6 +166,11 @@ function journalctl(ctx, args) {
   return ok(name ? ctx.machine.services[name].log.join('\n') : '-- No entries --');
 }
 
+function scheduled(machine, p) {
+  const path = '/var/spool/cron/crontabs/' + p.user;
+  return machine.fs.exists(path) && machine.fs.read(path, ROOT).split('\n').some(line => !line.trim().startsWith('#') && line.includes(p.job));
+}
+
 // Restarting the server: logins end, and only the services set to start at boot come back.
 function reboot(ctx, args) {
   if (args.join(' ') && args.join(' ') !== 'now') return no('usage: reboot', 2);
@@ -180,6 +185,8 @@ function reboot(ctx, args) {
   }
   if (machine.fs.exists('/var/run/reboot-required')) machine.fs.remove('/var/run/reboot-required', ROOT);
   machine.boots = (machine.boots ?? 0) + 1;
+  // what cron started is started again if it is still on the schedule; everything else is gone
+  machine.procs = (machine.procs ?? []).filter(p => p.job && scheduled(machine, p)).map(p => ({ ...p, pid: p.pid + 1 }));
   world.dropRemote('laptop');
   const [local] = world.screens.console;
   world.screens.console.length = 1;

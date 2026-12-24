@@ -16,9 +16,9 @@ function play(run, actions) {
   }
 }
 
-test('there are seventeen lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 17);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 17);
+test('there are eighteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 18);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 18);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -476,4 +476,103 @@ test('lesson17: only a real check counts, and copies may live in a folder', () =
   lap(`scp ${v.archive} learner@pocket:`);
   con(`tar -xzf ${v.archive}`);
   assert.ok(run.asking);
+});
+
+const watch = () => {
+  const run = new LessonRun(LESSONS[17], { seed: 4 });
+  const con = (...lines) => lines.forEach(line => { run.world.run('console', line); run.after(); });
+  return { run, v: run.vars, con };
+};
+const CRONTAB = '/var/spool/cron/crontabs/learner';
+const schedule = ({ run, con }, text) => {
+  con('crontab -e');
+  run.world.save('console', CRONTAB, text);
+  run.after();
+};
+const stopped = l => {
+  l.con('uptime', 'ps aux');
+  l.run.answer(String(l.v.pid));
+  l.con(`kill ${l.v.pid}`, `kill -9 ${l.v.pid}`);
+};
+
+test('lesson18: removing the whole schedule loses the backup job and does not count', () => {
+  const l = watch();
+  stopped(l);
+  l.con('crontab -r');
+  assert.equal(l.run.step, 4);
+  schedule(l, l.v.keep + '\n');
+  assert.equal(l.run.step, 5);
+});
+
+test('lesson18: commenting the job out counts as taking it off', () => {
+  const l = watch();
+  stopped(l);
+  schedule(l, `# * * * * * ${l.v.script}\n${l.v.keep}\n`);
+  assert.equal(l.run.step, 5);
+});
+
+test('lesson18: forcing it straight away is not a dead end', () => {
+  const l = watch();
+  l.con('top');
+  l.run.answer(String(l.v.pid));
+  assert.equal(l.run.step, 2);
+  l.con('pkill -9 make-thumbnails');
+  assert.equal(l.run.step, 4);
+});
+
+test('lesson18: a stopped web server has to be started again before it counts', () => {
+  const l = watch();
+  stopped(l);
+  schedule(l, l.v.keep + '\n');
+  l.con('free -h', 'sudo systemctl stop nginx', 'curl localhost');
+  assert.equal(l.run.step, 6);
+  l.con('sudo systemctl start nginx', 'curl localhost');
+  assert.ok(l.run.asking);
+});
+
+test('lesson18: a reboot does not get rid of a scheduled program', () => {
+  const l = watch();
+  l.con('sudo reboot');
+  const now = l.run.world.server.procs.find(p => p.name === 'make-thumbnails');
+  assert.ok(now && now.pid !== l.v.pid);
+  l.con('uptime', 'ps aux');
+  assert.ok(l.run.answer(String(now.pid)));
+  l.con(`kill ${now.pid}`);
+  assert.equal(l.run.step, 3);
+});
+
+test('lesson18: forcing it before naming it does not strand the question', () => {
+  const l = watch();
+  l.con('uptime');
+  l.con('pkill -9 make-thumbnails');
+  assert.ok(!l.run.asking);
+  assert.equal(l.run.step, 4);
+  const early = watch();
+  early.con('top');
+  assert.ok(early.run.asking);
+  early.con('pkill -9 make-thumbnails');
+  assert.equal(early.run.step, 4);
+});
+
+test('lesson18: looks taken before the fix, or from the laptop, do not count', () => {
+  const l = watch();
+  l.con('free -h', 'curl localhost');
+  stopped(l);
+  schedule(l, l.v.keep + '\n');
+  assert.equal(l.run.step, 5);
+  l.run.world.run('laptop', 'free -h');
+  l.run.after();
+  assert.equal(l.run.step, 5);
+  const fresh = watch();
+  fresh.run.world.run('laptop', 'uptime');
+  fresh.run.after();
+  assert.equal(fresh.run.step, 0);
+});
+
+test('lesson18: stopping some other program is not asking the runaway to stop', () => {
+  const l = watch();
+  l.con('uptime', 'ps aux');
+  l.run.answer(String(l.v.pid));
+  l.con('sudo pkill nginx', 'pkill bash');
+  assert.equal(l.run.step, 2);
 });

@@ -33,6 +33,7 @@ const ABOUT = {
   lesson15: 'Close what should not be open',
   lesson16: 'Remove every way they had in',
   lesson17: 'Keep a copy on another machine',
+  lesson18: 'Find what is busy, and stop it',
 };
 
 let run = null;
