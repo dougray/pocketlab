@@ -49,4 +49,6 @@ export const solutions = {
   lesson17: v => [...con(`tar -czf ${v.archive} ${v.dir}`, `sha256sum ${v.archive} > ${v.sums}`),
     ...lap(`scp learner@pocket:${v.archive} learner@pocket:${v.sums} .`, `sha256sum -c ${v.sums}`),
     ...con(`rm -r ${v.dir}`, `rm ${v.archive}`), ...lap(`scp ${v.archive} learner@pocket:`), ...con(`tar -xzf ${v.archive}`), ...answer('b')],
+  lesson18: v => [...con('uptime', 'ps aux'), ...answer(String(v.pid)), ...con(`kill ${v.pid}`, `kill -9 ${v.pid}`, 'crontab -e'),
+    ['save', 'console', CRON, v.keep + '\n'], ...con('free -h', 'curl localhost'), ...answer('a')],
 };
