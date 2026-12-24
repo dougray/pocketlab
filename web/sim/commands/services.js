@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
 import { SimError } from '../fs.js';
-import { needRoot, no, ok, options } from '../shell.js';
+import { Unknown, needRoot, no, ok, options } from '../shell.js';
 
 const ROOT = { name: 'root', groups: ['root'] };
 
@@ -81,6 +81,103 @@ function complain(service, name, machine, fault, verb) {
   if (name === 'nginx') writeLog(machine, 'error.log', `nginx: ${fault}`);
 }
 
+// When systemd starts a service again by itself, set by Restart= in the unit and any drop-in files.
+const POLICIES = ['no', 'always', 'on-success', 'on-failure', 'on-abnormal', 'on-abort', 'on-watchdog'];
+const dropins = name => `/etc/systemd/system/${name}.service.d`;
+// Debian's own ssh unit asks for this; its nginx unit does not.
+const vendorPolicy = name => (name === 'ssh' ? 'on-failure' : 'no');
+export const policy = (machine, name) => (machine.services[name] ? machine.services[name].restart ?? vendorPolicy(name) : 'no');
+
+function dropinFiles(machine, name) {
+  const dir = dropins(name);
+  if (!machine.fs.exists(dir)) return [];
+  return machine.fs.list(dir, ROOT).filter(file => file.endsWith('.conf')).sort().map(file => `${dir}/${file}`)
+    .filter(path => machine.fs.stat(path, ROOT).type !== 'dir');
+}
+
+// What one drop-in file asks for, saying in the service's log what had to be ignored.
+function readDropin(machine, path, service) {
+  let restart = null;
+  let section = null;
+  const ignore = why => service.log.push(`${path}: ${why}`);
+  for (const row of machine.fs.read(path, ROOT).split('\n').map(line => line.trim())) {
+    if (!row || row.startsWith('#') || row.startsWith(';')) continue;
+    const header = /^\[(.*)\]$/.exec(row);
+    if (header) {
+      section = header[1];
+      if (!['Unit', 'Service', 'Install'].includes(section)) ignore(`Unknown section '${section}'. Ignoring.`);
+      continue;
+    }
+    const m = /^([^=]*?)\s*=\s*(.*)$/.exec(row);
+    if (!m) ignore(`Missing '=', ignoring line.`);
+    else if (section === null) ignore('Assignment outside of section. Ignoring.');
+    else if (section !== 'Service' || m[1].toLowerCase() !== 'restart') continue;
+    else if (m[1] !== 'Restart') ignore(`Unknown key name '${m[1]}' in section 'Service', ignoring.`);
+    else if (POLICIES.includes(m[2])) restart = m[2];
+    else ignore(`Failed to parse service restart specifier, ignoring: ${m[2]}`);
+  }
+  return restart;
+}
+
+// Reads the units again, as systemd does only when told to.
+export function daemonReload(machine) {
+  for (const [name, service] of Object.entries(machine.services)) {
+    let restart = vendorPolicy(name);
+    for (const path of dropinFiles(machine, name)) restart = readDropin(machine, path, service) ?? restart;
+    service.restart = restart;
+  }
+}
+
+// Signals that end a program as a crash would, and what the log calls them.
+const CRASHES = { KILL: '9/KILL', SEGV: '11/SEGV' };
+
+// A signal reaching a service's main process.
+export function signalService(machine, name, signal) {
+  const service = machine.services[name];
+  if (signal === 'HUP') {
+    // a request to read the settings again; a file with a mistake leaves the old ones running
+    const web = name === 'nginx' ? readNginx(machine) : {};
+    if (web.fault) complain(service, name, machine, web.fault, 'Reload failed for');
+    else if (web.port) service.port = web.port;
+    return;
+  }
+  const crashed = Object.prototype.hasOwnProperty.call(CRASHES, signal);
+  service.active = false;
+  service.failed = crashed;
+  service.log.push(...(crashed
+    ? [`${name}.service: Main process exited, code=killed, status=${CRASHES[signal]}`, `${name}.service: Failed with result 'signal'.`]
+    : [`Stopped ${name}.service.`]));
+  const wanted = policy(machine, name);
+  const again = wanted === 'always' || (crashed ? ['on-failure', 'on-abnormal', 'on-abort'].includes(wanted) : wanted === 'on-success');
+  if (!again) return;
+  service.autoRestarts = (service.autoRestarts ?? 0) + 1;
+  service.log.push(`${name}.service: Scheduled restart job, restart counter is at ${service.autoRestarts}.`);
+  if (!startService(machine, name)) service.log.push(`${name}.service: Start request repeated too quickly.`);
+}
+
+// The main process gets a new number every time the service starts.
+export const mainPid = (machine, name) => ({ ssh: 540, nginx: 612 }[name]) + 7 * ((machine.services[name].starts ?? 1) - 1);
+
+// The override file, opened the way "systemctl edit" opens it.
+function edit(ctx, name) {
+  const dir = dropins(name);
+  for (const path of ['/etc/systemd', '/etc/systemd/system', dir]) {
+    if (!ctx.machine.fs.exists(path)) ctx.machine.fs.mkdir(path, ROOT);
+  }
+  const path = `${dir}/override.conf`;
+  const text = ctx.machine.fs.exists(path) ? ctx.machine.fs.read(path, ROOT)
+    : `### Editing ${path}\n# Add your own settings below, under a section such as [Service]\n\n`;
+  ctx.session.editing = { path, as: 'root', reload: true };
+  return { out: '', exit: 0, edit: { path, text } };
+}
+
+function cat(machine, name) {
+  const unit = `# /lib/systemd/system/${name}.service\n[Service]\nExecStart=/usr/sbin/${name === 'ssh' ? 'sshd -D' : name}\n`
+    + (vendorPolicy(name) === 'no' ? '' : `Restart=${vendorPolicy(name)}\n`);
+  const more = dropinFiles(machine, name).map(path => `\n# ${path}\n${machine.fs.read(path, ROOT)}`);
+  return ok(unit + more.join(''));
+}
+
 // Starting a service reads its configuration, so edits take effect on restart, as on real Linux.
 export function startService(machine, name) {
   const service = machine.services[name];
@@ -99,6 +196,7 @@ export function startService(machine, name) {
     service.passwords = setting(machine, '/etc/ssh/sshd_config', /^\s*PasswordAuthentication\s+(yes|no)\s*$/m, 'yes') === 'yes';
   }
   service.active = true;
+  service.starts = (service.starts ?? 0) + 1;
   service.log.push(`Started ${name}.service.`);
   return true;
 }
@@ -118,19 +216,41 @@ function unit(ctx, given) {
 function status(ctx, name) {
   const s = ctx.machine.services[name];
   const state = s.active ? 'active (running)' : s.broken || s.failed ? 'failed' : 'inactive (dead)';
+  const main = s.active ? `   Main PID: ${mainPid(ctx.machine, name)} (${name === 'ssh' ? 'sshd' : name})\n` : '';
   return {
-    out: `* ${name}.service\n     Loaded: loaded (${s.enabled ? 'enabled' : 'disabled'})\n     Active: ${state}\n` + s.log.slice(-3).join('\n'),
+    out: `* ${name}.service\n     Loaded: loaded (${s.enabled ? 'enabled' : 'disabled'})\n     Active: ${state}\n${main}` + s.log.slice(-3).join('\n'),
     exit: s.active ? 0 : 3,
   };
 }
 
 function systemctl(ctx, args) {
-  const { flags, rest } = options('systemctl', args, { now: 'now' });
+  // "show -p Name" takes a value, so it is picked out before the options
+  const at = args.findIndex(a => a === '-p' || a === '--property');
+  const property = at >= 0 ? args[at + 1] : args.find(a => a.startsWith('--property='))?.slice(11);
+  let signal = 'TERM';
+  let plainArgs = args.filter((a, i) => (at < 0 || (i !== at && i !== at + 1)) && !a.startsWith('--property=') && a !== '--no-pager');
+  // -pRestart, with the name stuck to the letter
+  const stuck = plainArgs.find(a => /^-p.+/.test(a));
+  plainArgs = plainArgs.filter(a => a !== stuck);
+  // "kill" takes the signal to send
+  const signalAt = plainArgs.findIndex(a => a === '-s' || a === '--signal' || a.startsWith('--signal='));
+  if (signalAt >= 0) {
+    const joined = plainArgs[signalAt].startsWith('--signal=');
+    signal = (joined ? plainArgs[signalAt].slice(9) : plainArgs[signalAt + 1] ?? '').replace(/^SIG/, '').replace(/^9$/, 'KILL');
+    plainArgs = plainArgs.filter((_, i) => i !== signalAt && (joined || i !== signalAt + 1));
+  }
+  const { flags, rest } = options('systemctl', plainArgs, { now: 'now' });
   const [action, given] = rest;
   if (action === 'reboot' && !given) return reboot(ctx, []);
+  if (action === 'daemon-reload' && !given) {
+    const refused = needRoot(ctx, 'Failed to reload daemon: Interactive authentication required.');
+    if (refused) return refused;
+    daemonReload(ctx.machine);
+    return ok();
+  }
   const changes = ['start', 'stop', 'restart', 'reload', 'enable', 'disable'];
-  if (!given || ![...changes, 'status', 'is-active', 'is-enabled'].includes(action)) {
-    return no('usage: systemctl status|start|stop|restart|enable|disable SERVICE', 2);
+  if (!given || ![...changes, 'status', 'is-active', 'is-enabled', 'is-failed', 'show', 'cat', 'edit', 'kill'].includes(action)) {
+    return no('usage: systemctl status|start|stop|restart|enable|disable|edit SERVICE', 2);
   }
   const name = unit(ctx, given);
   if (!name) return no(`Unit ${given.replace(/\.service$/, '')}.service could not be found.`, 4);
@@ -138,8 +258,22 @@ function systemctl(ctx, args) {
   if (action === 'status') return status(ctx, name);
   if (action === 'is-active') return s.active ? ok('active') : no('inactive', 3);
   if (action === 'is-enabled') return s.enabled ? ok('enabled') : no('disabled');
+  if (action === 'is-failed') return !s.active && (s.broken || s.failed) ? ok('failed') : no(s.active ? 'active' : 'inactive');
+  if (action === 'cat') return cat(ctx.machine, name);
+  if (action === 'show') {
+    if ((property ?? stuck?.slice(2)) !== 'Restart') throw new Unknown('systemctl show, except -p Restart');
+    return ok('Restart=' + policy(ctx.machine, name));
+  }
+  if (action === 'kill') {
+    const denied = needRoot(ctx, `Failed to kill unit ${name}.service: Interactive authentication required.`);
+    if (denied) return denied;
+    if (!['KILL', 'SEGV', 'TERM', 'HUP', 'INT'].includes(signal)) throw new Unknown('systemctl kill with signal ' + signal);
+    if (s.active) signalService(ctx.machine, name, signal);
+    return ok();
+  }
   const blocked = needRoot(ctx, `Failed to ${action} ${name}.service: Interactive authentication required.`);
   if (blocked) return blocked;
+  if (action === 'edit') return edit(ctx, name);
   if (action === 'enable') s.enabled = true;
   if (action === 'disable') s.enabled = false;
   if (action === 'stop' || (action === 'disable' && flags.has('now'))) stopService(ctx.machine, name);
@@ -160,10 +294,20 @@ function systemctl(ctx, args) {
 }
 
 function journalctl(ctx, args) {
-  const { flags, rest } = options('journalctl', args, { u: 'unit' });
-  if (!flags.has('unit') || !rest[0]) return no('usage: journalctl -u SERVICE', 2);
-  const name = unit(ctx, rest[0]);
-  return ok(name ? ctx.machine.services[name].log.join('\n') : '-- No entries --');
+  let unitName = null;
+  let count = null;
+  for (let i = 0; i < args.length; i++) {
+    const long = /^--unit=(.+)$/.exec(args[i]);
+    if (long) unitName = long[1];
+    else if (args[i] === '-u' || args[i] === '-xeu' || args[i] === '-eu' || args[i] === '-xu') unitName = args[++i];
+    else if (args[i] === '-n' && /^\d+$/.test(args[i + 1] ?? '')) count = Number(args[++i]);
+    else if (!['-x', '-e', '-xe', '--no-pager'].includes(args[i])) throw new Unknown('journalctl ' + args[i]);
+  }
+  if (!unitName) return no('usage: journalctl -u SERVICE', 2);
+  const name = unit(ctx, unitName);
+  if (!name) return ok('-- No entries --');
+  const rows = ctx.machine.services[name].log;
+  return ok((count === null ? rows : rows.slice(rows.length - Math.min(count, rows.length))).join('\n'));
 }
 
 function scheduled(machine, p) {
@@ -178,6 +322,7 @@ function reboot(ctx, args) {
   if (blocked) return blocked;
   const { machine, world, screen } = ctx;
   if (machine !== world.server) return no('Pocketlab does not restart the laptop. To restart the server, type this on its own screen or after logging in to it.', 2);
+  daemonReload(machine);
   for (const [name, service] of Object.entries(machine.services)) {
     stopService(machine, name);
     service.failed = false;

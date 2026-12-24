@@ -51,4 +51,7 @@ export const solutions = {
     ...con(`rm -r ${v.dir}`, `rm ${v.archive}`), ...lap(`scp ${v.archive} learner@pocket:`), ...con(`tar -xzf ${v.archive}`), ...answer('b')],
   lesson18: v => [...con('uptime', 'ps aux'), ...answer(String(v.pid)), ...con(`kill ${v.pid}`, `kill -9 ${v.pid}`, 'crontab -e'),
     ['save', 'console', CRON, v.keep + '\n'], ...con('free -h', 'curl localhost'), ...answer('a')],
+  lesson19: v => [...con('systemctl status nginx', 'sudo systemctl start nginx', 'sudo systemctl edit nginx'),
+    ['save', 'console', '/etc/systemd/system/nginx.service.d/override.conf', '[Service]\nRestart=on-failure\n'],
+    ...con('systemctl show -p Restart nginx', `sudo kill -9 ${v.pid}`, 'curl localhost'), ...answer('a')],
 };

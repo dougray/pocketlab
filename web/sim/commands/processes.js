@@ -2,12 +2,13 @@
 // Copyright (C) 2026 dugcanlift
 // What is running, how busy it keeps the machine, and how to stop it. The numbers are pretend.
 import { Unknown, no, ok } from '../shell.js';
+import { mainPid, signalService } from './services.js';
 
 const MEMORY = 2.0; // GiB, about what an old phone has
 const SYSTEM_MEMORY = 0.2;
 const DAEMONS = {
-  ssh: { pid: 540, user: 'root', cpu: 0, mem: 0.4, name: 'sshd', cmd: 'sshd: /usr/sbin/sshd -D' },
-  nginx: { pid: 612, user: 'root', cpu: 0, mem: 0.5, name: 'nginx', cmd: 'nginx: master process /usr/sbin/nginx' },
+  ssh: { user: 'root', cpu: 0, mem: 0.4, name: 'sshd', cmd: 'sshd: /usr/sbin/sshd -D' },
+  nginx: { user: 'root', cpu: 0, mem: 0.5, name: 'nginx', cmd: 'nginx: master process /usr/sbin/nginx' },
 };
 
 // Everything running: the system's own, one program per active service, this login's shell, and anything extra.
@@ -18,7 +19,7 @@ function processes(ctx) {
     { pid: 1, user: 'root', cpu: 0, mem: 0.6, name: 'systemd', cmd: '/sbin/init', system: true },
     { pid: 431, user: 'root', cpu: 0, mem: 0.1, name: 'cron', cmd: '/usr/sbin/cron -f', system: true },
     ...Object.entries(DAEMONS).filter(([service]) => machine.services[service]?.active)
-      .map(([service, p]) => ({ ...p, service })),
+      .map(([service, p]) => ({ ...p, pid: mainPid(machine, service), service })),
     ...(machine.procs ?? []),
     { pid: shell, user: session.user, cpu: 0, mem: 0.2, name: 'bash', cmd: '-bash', system: true, shell: true },
   ];
@@ -82,7 +83,8 @@ function free(ctx, args) {
 }
 
 // Ends one program if the asker may. Returns why not, or null.
-function signal(ctx, p, force) {
+function signal(ctx, p, sig) {
+  const force = sig === 'KILL' || sig === 'SEGV';
   if (ctx.actor.name !== 'root' && ctx.actor.name !== p.user) return 'Operation not permitted';
   if (p.system) {
     // init and an interactive shell shrug off the polite request; the rest is more than we pretend
@@ -90,25 +92,28 @@ function signal(ctx, p, force) {
     throw new Unknown('forcing ' + p.name + ' to stop', 1);
   }
   if (p.service) {
-    const service = ctx.machine.services[p.service];
-    service.active = false;
-    service.log.push(`Stopped ${p.service}.service.`);
+    signalService(ctx.machine, p.service, sig);
   } else if (force || !p.stubborn) {
     ctx.machine.procs = ctx.machine.procs.filter(other => other.pid !== p.pid);
   }
   return null;
 }
 
-const SIGNAL = /^-(9|KILL|SIGKILL|15|TERM|SIGTERM|1|HUP|2|INT)$/;
-const forced = word => /^-(9|KILL|SIGKILL)$/.test(word);
+const SIGNAL = /^-(9|KILL|SIGKILL|15|TERM|SIGTERM|1|HUP|SIGHUP|2|INT|SIGINT|11|SEGV|SIGSEGV)$/;
+const NAMES = { 9: 'KILL', 15: 'TERM', 1: 'HUP', 2: 'INT', 11: 'SEGV' };
+// "-9", "-SIGKILL" and "-KILL" are all the same signal
+const signalName = word => {
+  const bare = word.replace(/^-(SIG)?/, '');
+  return NAMES[bare] ?? bare;
+};
 
 function kill(ctx, args) {
   let rest = args;
-  let force = false;
+  let sig = 'TERM';
   if (rest[0] === '-s' && rest[1]) rest = ['-' + rest[1], ...rest.slice(2)];
   if (rest[0]?.startsWith('-')) {
     if (!SIGNAL.test(rest[0])) throw new Unknown('kill ' + rest[0]);
-    force = forced(rest[0]);
+    sig = signalName(rest[0]);
     rest = rest.slice(1);
   }
   if (!rest.length) return no('kill: usage: kill [-9] PID ...', 2);
@@ -117,7 +122,7 @@ function kill(ctx, args) {
     const p = /^\d+$/.test(word) && processes(ctx).find(other => other.pid === Number(word));
     const fault = !/^\d+$/.test(word) ? `${word}: arguments must be process or job IDs`
       : !p ? `(${word}) - No such process`
-        : (why => why && `(${word}) - ${why}`)(signal(ctx, p, force));
+        : (why => why && `(${word}) - ${why}`)(signal(ctx, p, sig));
     if (fault) errors.push('kill: ' + fault);
   }
   return errors.length ? no(errors.join('\n')) : ok();
@@ -154,15 +159,16 @@ function pgrep(ctx, args) {
 }
 
 function pkill(ctx, args) {
-  const sig = args.find(a => SIGNAL.test(a));
-  const { found, error } = matching(ctx, 'pkill', args.filter(a => a !== sig));
+  const given = args.find(a => SIGNAL.test(a));
+  const sig = given ? signalName(given) : 'TERM';
+  const { found, error } = matching(ctx, 'pkill', args.filter(a => a !== given));
   if (error) return error;
   // refuse before ending anything, so a refusal never leaves half the work done
-  const shell = sig && forced(sig) && found.find(p => p.system);
+  const shell = (sig === 'KILL' || sig === 'SEGV') && found.find(p => p.system);
   if (shell) throw new Unknown('forcing ' + shell.name + ' to stop', 1);
   const errors = [];
   for (const p of found) {
-    const why = signal(ctx, p, Boolean(sig) && forced(sig));
+    const why = signal(ctx, p, sig);
     if (why) errors.push(`pkill: killing pid ${p.pid} failed: ${why}`);
   }
   return errors.length || !found.length ? no(errors.join('\n'), 1) : ok();
