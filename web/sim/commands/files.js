@@ -32,7 +32,7 @@ const MANUAL = {
   su: 'su USER - become another user; exit comes back.',
   apt: 'apt update | upgrade | list --upgradable | install NAME | remove NAME - manage software (changes need sudo).',
   reboot: 'reboot - restart the server (needs sudo). Only services set to start at boot come back.',
-  systemctl: 'systemctl status|start|stop|restart|enable|disable SERVICE - manage services.',
+  systemctl: 'systemctl status|start|stop|restart|enable|disable SERVICE - manage services. edit SERVICE changes its settings; cat and show -p Restart read them; daemon-reload reads files changed by hand.',
   journalctl: 'journalctl -u SERVICE - read what a service has logged.',
   curl: 'curl URL - fetch a web page and print it.',
   ss: 'ss -tlnp - show which ports are being listened on.',

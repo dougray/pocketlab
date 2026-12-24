@@ -16,9 +16,9 @@ function play(run, actions) {
   }
 }
 
-test('there are eighteen lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 18);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 18);
+test('there are nineteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 19);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 19);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -575,4 +575,72 @@ test('lesson18: stopping some other program is not asking the runaway to stop', 
   l.run.answer(String(l.v.pid));
   l.con('sudo pkill nginx', 'pkill bash');
   assert.equal(l.run.step, 2);
+});
+
+const crashed = () => {
+  const run = new LessonRun(LESSONS[18], { seed: 4 });
+  const con = (...lines) => lines.forEach(line => { run.world.run('console', line); run.after(); });
+  const save = text => {
+    con('sudo systemctl edit nginx');
+    run.world.save('console', '/etc/systemd/system/nginx.service.d/override.conf', text);
+    run.after();
+  };
+  const pid = () => Number(run.world.run('console', 'pgrep nginx').out);
+  return { run, v: run.vars, con, save, pid };
+};
+
+test('lesson19: it starts with the site down and the reason in the log', () => {
+  const { run, v } = crashed();
+  assert.notEqual(run.world.run('console', 'curl localhost').exit, 0);
+  assert.match(run.world.run('console', 'journalctl -u nginx').out, /SEGV/);
+  assert.ok(v.message);
+});
+
+test('lesson19: stopping and starting by hand is not the automatic restart', () => {
+  const l = crashed();
+  l.con('systemctl status nginx', 'sudo systemctl start nginx');
+  l.save('[Service]\nRestart=on-failure\n');
+  l.con('systemctl show -p Restart nginx');
+  assert.equal(l.run.step, 4);
+  l.con(`sudo kill ${l.pid()}`, 'sudo systemctl start nginx');
+  assert.equal(l.run.step, 4);
+  l.con(`sudo kill -9 ${l.pid()}`);
+  assert.equal(l.run.step, 5);
+});
+
+test('lesson19: a page fetched before the crash does not prove it came back', () => {
+  const l = crashed();
+  l.con('systemctl status nginx', 'sudo systemctl start nginx', 'curl localhost');
+  l.save('[Service]\nRestart=on-failure\n');
+  l.con('systemctl cat nginx', `sudo kill -9 ${l.pid()}`);
+  assert.equal(l.run.step, 5);
+  l.con('curl localhost');
+  assert.ok(l.run.asking);
+});
+
+test('lesson19: removing the web server does not break the lesson', () => {
+  const l = crashed();
+  l.con('sudo systemctl start nginx', 'sudo apt remove -y nginx', 'curl localhost');
+  assert.equal(l.run.step, 2);
+  l.con('sudo apt install -y nginx');
+  l.save('[Service]\nRestart=on-failure\n');
+  assert.equal(l.run.step, 3);
+});
+
+test('lesson19: a look taken before the change does not check it, and sudo curl counts', () => {
+  const l = crashed();
+  l.con('systemctl cat nginx', 'sudo systemctl start nginx');
+  l.save('[Service]\nRestart=on-failure\n');
+  assert.equal(l.run.step, 3);
+  l.con('systemctl show -p Restart nginx', `sudo kill -9 ${l.pid()}`, 'sudo curl localhost');
+  assert.ok(l.run.asking);
+});
+
+test('lesson19: any way of reading the status or log counts as looking', () => {
+  for (const form of ['journalctl -xeu nginx', 'journalctl --unit=nginx', 'journalctl -u nginx.service --no-pager',
+    'systemctl status nginx.service', 'systemctl status --no-pager nginx']) {
+    const l = crashed();
+    l.con(form);
+    assert.equal(l.run.step, 1, form);
+  }
 });
