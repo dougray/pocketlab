@@ -16,9 +16,9 @@ function play(run, actions) {
   }
 }
 
-test('there are fifteen lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 15);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 15);
+test('there are sixteen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 16);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 16);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -322,4 +322,99 @@ test('lesson15: a deny in the way is not progress, and leftovers must be deleted
   assert.equal(run.step, 3);
   play(run, con('sudo ufw delete deny 22'));
   assert.equal(run.step, 5);
+});
+
+const leaver = () => {
+  const run = new LessonRun(LESSONS[15], { seed: 4 });
+  const on = screen => (...lines) => lines.forEach(line => { run.world.run(screen, line); run.after(); });
+  return { run, v: run.vars, con: on('console'), lap: on('laptop') };
+};
+const KEYS = '/home/learner/.ssh/authorized_keys';
+const edit = ({ run, con }, text) => {
+  con('nano .ssh/authorized_keys');
+  run.world.save('console', KEYS, text);
+  run.after();
+};
+const toKeys = l => {
+  const { run, v, con } = l;
+  con(`id ${v.name}`);
+  run.answer('sudo');
+  con(`sudo passwd -l ${v.name}`, `sudo tar -czf ${v.name}.tar.gz /home/${v.name}`, `sudo crontab -u ${v.name} -r`, `sudo deluser --remove-home ${v.name}`);
+};
+
+test('lesson16: deleting the account early still lets the files be packed', () => {
+  const { run, v, con } = leaver();
+  con(`sudo deluser ${v.name}`);
+  run.answer('sudo');
+  assert.equal(run.step, 2);
+  con(`sudo tar -czf ${v.name}.tar.gz /home/${v.name}`);
+  assert.equal(run.step, 4, 'the jobs went with the account');
+  con(`sudo rm -r /home/${v.name}`);
+  assert.equal(run.step, 5);
+});
+
+test('lesson16: files removed without a copy do not count, and the hint says how to go on', () => {
+  const { run, v, con } = leaver();
+  con(`sudo deluser --remove-home ${v.name}`);
+  run.answer('sudo');
+  assert.equal(run.step, 2);
+  assert.match(run.hint(), /Start over/);
+});
+
+test('lesson16: removing every key, your own too, is not finished', () => {
+  const l = leaver();
+  toKeys(l);
+  l.con('cat .ssh/authorized_keys');
+  l.run.answer(l.v.name);
+  edit(l, '');
+  assert.equal(l.run.step, 6);
+  edit(l, l.v.mine + '\n');
+  assert.equal(l.run.step, 7);
+});
+
+test('lesson16: a login made before the key was removed proves nothing', () => {
+  const l = leaver();
+  toKeys(l);
+  l.lap('ssh learner@pocket');
+  l.con('cat .ssh/authorized_keys');
+  l.run.answer(l.v.name);
+  edit(l, l.v.mine + '\n');
+  assert.equal(l.run.step, 7);
+  l.lap('exit', 'ssh learner@pocket');
+  assert.ok(l.run.asking);
+});
+
+test('lesson16: the leaver\'s key really does open your account until it is removed', () => {
+  const l = leaver();
+  const keys = l.run.world.server.fs.read(KEYS, { name: 'root', groups: ['root'] });
+  assert.match(keys, new RegExp(`${l.v.name}@oldphone`));
+  assert.ok(keys.includes(l.v.mine));
+});
+
+const toRemove = () => {
+  const l = leaver();
+  toKeys(l);
+  l.con('cat .ssh/authorized_keys');
+  l.run.answer(l.v.name);
+  return l;
+};
+
+test('lesson16: a new laptop key counts as your own', () => {
+  const l = toRemove();
+  edit(l, '');
+  l.lap('ssh-keygen', 'y', '', '', 'ssh-copy-id learner@pocket', 'pocket');
+  assert.equal(l.run.step, 7);
+});
+
+test('lesson16: taking only the name off their key leaves it working', () => {
+  const l = toRemove();
+  edit(l, `${l.v.mine}\n${l.v.theirs.replace(` ${l.v.name}@oldphone`, '')}\n`);
+  assert.equal(l.run.step, 6);
+});
+
+test('lesson16: groups and userdel count, and the last question fits a skipped lock', () => {
+  const { run, v, con } = leaver();
+  con(`groups ${v.name}`);
+  assert.ok(run.asking);
+  assert.doesNotMatch(LESSONS[15].steps.at(-1).question.ask(v), /You had locked/);
 });

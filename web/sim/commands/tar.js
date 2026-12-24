@@ -37,7 +37,7 @@ const attempt = (name, doing, action) => {
   }
 };
 
-function create(ctx, archive, sources, verbose) {
+function create(ctx, archive, sources, verbose, from) {
   const { fs } = ctx.machine;
   const archivePath = pathOf(ctx, archive);
   if (!sources.length) return no('tar: Cowardly refusing to create an empty archive');
@@ -60,7 +60,7 @@ function create(ctx, archive, sources, verbose) {
     if (!name || name.split('/').some(part => part === '..' || part === '.')) {
       return no(`tar: ${source}: Pocketlab only packs names inside the current directory tree (no . or ..)`);
     }
-    walk(pathOf(ctx, source), name);
+    walk(pathOf(from, source), name);
   }
   attempt(archive, 'Cannot write', () => fs.write(archivePath, MAGIC + JSON.stringify(entries), ctx.actor));
   return ok(verbose ? entries.map(e => e.p).join('\n') : '');
@@ -90,18 +90,28 @@ function unpack(ctx, entries, verbose) {
   return ok(verbose ? entries.map(e => e.p).join('\n') : '');
 }
 
-function tar(ctx, args) {
+function tar(ctx, all) {
+  // -C DIR: take the names from, or unpack into, that directory
+  const at = all.indexOf('-C');
+  if (at >= 0 && !all[at + 1]) return no('tar: -C needs a directory');
+  const args = at >= 0 ? all.filter((_, i) => i !== at && i !== at + 1) : all;
+  let from = ctx;
+  if (at >= 0) {
+    const dir = pathOf(ctx, all[at + 1]);
+    if (attempt(all[at + 1], 'Cannot open', () => ctx.machine.fs.stat(dir, ctx.actor)).type !== 'dir') return no(`tar: ${all[at + 1]}: Not a directory`);
+    from = { ...ctx, session: { ...ctx.session, cwd: dir } };
+  }
   const given = args.length && /^[cxtzfv]+$/.test(args[0]) ? ['-' + args[0], ...args.slice(1)] : args;
   const { flags, rest } = options('tar', given, { c: 'create', x: 'extract', t: 'list', z: 'gzip', f: 'file', v: 'verbose' });
   if (['create', 'extract', 'list'].filter(f => flags.has(f)).length !== 1) return no('tar: You must give exactly one of -c (create), -x (extract) or -t (list)');
   if (!flags.has('file') || !rest.length) return no('tar: You need -f and then the name of the archive');
   const [archive, ...sources] = rest;
-  if (flags.has('create')) return create(ctx, archive, sources, flags.has('verbose'));
+  if (flags.has('create')) return create(ctx, archive, sources, flags.has('verbose'), from);
   const text = attempt(archive, 'Cannot open', () => ctx.machine.fs.read(pathOf(ctx, archive), ctx.actor));
   const entries = parseArchive(text);
   if (!entries) return no('tar: This does not look like a tar archive');
   if (flags.has('list')) return ok(entries.map(e => e.p).join('\n'));
-  return unpack(ctx, entries, flags.has('verbose'));
+  return unpack(from, entries, flags.has('verbose'));
 }
 
 export default { tar };

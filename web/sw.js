@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
 // Keeps the whole app for offline use. All files of one version are cached together, so versions never mix.
-const CACHE = 'pocketlab-ad1943873e04';
+const CACHE = 'pocketlab-bcdbcba9f2f3';
 const FILES = [
   'icon-180.png',
   'icon-192.png',
@@ -17,6 +17,7 @@ const FILES = [
   'lessons/lesson13.js',
   'lessons/lesson14.js',
   'lessons/lesson15.js',
+  'lessons/lesson16.js',
   'lessons/lesson2.js',
   'lessons/lesson3.js',
   'lessons/lesson4.js',
