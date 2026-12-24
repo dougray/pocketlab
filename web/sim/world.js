@@ -16,8 +16,9 @@ import tar from './commands/tar.js';
 import logs from './commands/logs.js';
 import disk from './commands/disk.js';
 import copy from './commands/copy.js';
+import processes from './commands/processes.js';
 
-const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh, ...cron, ...tar, ...logs, ...disk, ...copy }));
+const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh, ...cron, ...tar, ...logs, ...disk, ...copy, ...processes }));
 const ROOT = { name: 'root', groups: ['root'] };
 
 function machine(hostname, address, user, password) {
@@ -32,7 +33,7 @@ function machine(hostname, address, user, password) {
   fs.write('/etc/os-release', 'PRETTY_NAME="Pocketlab pretend Linux (Debian style)"\nID=debian\n', ROOT);
   fs.mkdir('/home/' + user, ROOT, 0o755);
   fs.chown('/home/' + user, user, user, ROOT);
-  return { hostname, address, fs, users: accounts, updated: false, updates: [], boots: 0, installed: [], services: {}, firewall: { enabled: false, rules: [] }, known: [] };
+  return { hostname, address, fs, users: accounts, updated: false, updates: [], boots: 0, installed: [], procs: [], services: {}, firewall: { enabled: false, rules: [] }, known: [] };
 }
 
 export class World {
