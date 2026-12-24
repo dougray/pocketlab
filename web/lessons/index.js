@@ -16,5 +16,6 @@ import lesson13 from './lesson13.js';
 import lesson14 from './lesson14.js';
 import lesson15 from './lesson15.js';
 import lesson16 from './lesson16.js';
+import lesson17 from './lesson17.js';
 
-export const LESSONS = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9, lesson10, lesson11, lesson12, lesson13, lesson14, lesson15, lesson16];
+export const LESSONS = [lesson1, lesson2, lesson3, lesson4, lesson5, lesson6, lesson7, lesson8, lesson9, lesson10, lesson11, lesson12, lesson13, lesson14, lesson15, lesson16, lesson17];

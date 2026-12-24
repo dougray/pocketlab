@@ -16,9 +16,9 @@ function play(run, actions) {
   }
 }
 
-test('there are sixteen lessons with unique ids', () => {
-  assert.equal(LESSONS.length, 16);
-  assert.equal(new Set(LESSONS.map(l => l.id)).size, 16);
+test('there are seventeen lessons with unique ids', () => {
+  assert.equal(LESSONS.length, 17);
+  assert.equal(new Set(LESSONS.map(l => l.id)).size, 17);
   assert.deepEqual(Object.keys(solutions), LESSONS.map(l => l.id));
 });
 
@@ -417,4 +417,63 @@ test('lesson16: groups and userdel count, and the last question fits a skipped l
   con(`groups ${v.name}`);
   assert.ok(run.asking);
   assert.doesNotMatch(LESSONS[15].steps.at(-1).question.ask(v), /You had locked/);
+});
+
+const backup = () => {
+  const run = new LessonRun(LESSONS[16], { seed: 4 });
+  const on = screen => (...lines) => lines.forEach(line => { run.world.run(screen, line); run.after(); });
+  return { run, v: run.vars, con: on('console'), lap: on('laptop') };
+};
+
+test('lesson17: deleting before copying does not count, and the hint says how to go on', () => {
+  const { run, v, con } = backup();
+  con(`tar -czf ${v.archive} ${v.dir}`, `sha256sum ${v.archive} > ${v.sums}`, `rm -r ${v.dir}`, `rm ${v.archive}`);
+  assert.equal(run.step, 2);
+  assert.match(run.hint(), /Start over/);
+});
+
+test('lesson17: a copy on the server itself is not a copy on another machine', () => {
+  const { run, v, con } = backup();
+  con(`tar -czf ${v.archive} ${v.dir}`, `sha256sum ${v.archive} > ${v.sums}`, `cp ${v.archive} /tmp`);
+  assert.equal(run.step, 2);
+});
+
+test('lesson17: keeping the archive on the server is not the disaster', () => {
+  const { run, v, con, lap } = backup();
+  con(`tar -czf ${v.archive} ${v.dir}`, `sha256sum ${v.archive} > ${v.sums}`);
+  lap(`scp learner@pocket:${v.archive} learner@pocket:${v.sums} .`, `sha256sum -c ${v.sums}`);
+  assert.equal(run.step, 4);
+  con(`rm -r ${v.dir}`);
+  assert.equal(run.step, 4);
+  con(`rm ${v.archive}`);
+  assert.equal(run.step, 5);
+});
+
+const packedUp = () => {
+  const l = backup();
+  l.con(`tar -czf ${l.v.archive} ${l.v.dir}`);
+  return l;
+};
+
+test('lesson17: a fingerprint that names a full path will not check elsewhere, so it does not count', () => {
+  const { run, v, con } = packedUp();
+  con(`sha256sum /home/learner/${v.archive} > ${v.sums}`);
+  assert.equal(run.step, 1);
+  con(`sha256sum ${v.archive} > ${v.sums}`);
+  assert.equal(run.step, 2);
+});
+
+test('lesson17: only a real check counts, and copies may live in a folder', () => {
+  const { run, v, con, lap } = packedUp();
+  con(`sha256sum ${v.archive} > ${v.sums}`);
+  lap('mkdir backups', `scp learner@pocket:${v.archive} learner@pocket:${v.sums} backups/`, 'cd backups');
+  assert.equal(run.step, 3);
+  lap(`sha256sum ${v.archive}`);
+  assert.equal(run.step, 3);
+  lap(`sha256sum -c ${v.sums}`);
+  assert.equal(run.step, 4);
+  con(`rm -r ${v.dir}`, `rm ${v.archive}`);
+  lap(`scp ${v.archive} learner@pocket:`);
+  con(`tar -xzf ${v.archive}`);
+  assert.ok(run.asking);
 });
