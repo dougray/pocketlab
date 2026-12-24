@@ -8,7 +8,7 @@ import { Unknown, execute, no, ok, pathOf, tokenize } from './shell.js';
 import files from './commands/files.js';
 import users from './commands/users.js';
 import packages from './commands/packages.js';
-import services from './commands/services.js';
+import services, { daemonReload } from './commands/services.js';
 import net, { logVisit, visit } from './commands/net.js';
 import ssh from './commands/ssh.js';
 import cron from './commands/cron.js';
@@ -182,6 +182,8 @@ export class World {
       this.record(screen, session, 'save ' + path, failed);
       return failed;
     }
+    // systemctl edit makes systemd read the units again by itself
+    if (editing.reload) daemonReload(m);
     this.record(screen, session, 'save ' + path, ok());
     return ok();
   }
