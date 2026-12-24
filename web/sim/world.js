@@ -15,8 +15,9 @@ import cron from './commands/cron.js';
 import tar from './commands/tar.js';
 import logs from './commands/logs.js';
 import disk from './commands/disk.js';
+import copy from './commands/copy.js';
 
-const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh, ...cron, ...tar, ...logs, ...disk }));
+const COMMANDS = new Map(Object.entries({ ...files, ...users, ...packages, ...services, ...net, ...ssh, ...cron, ...tar, ...logs, ...disk, ...copy }));
 const ROOT = { name: 'root', groups: ['root'] };
 
 function machine(hostname, address, user, password) {

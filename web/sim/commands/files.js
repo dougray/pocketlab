@@ -40,6 +40,8 @@ const MANUAL = {
   ssh: 'ssh USER@HOST - log in to another computer.',
   'ssh-keygen': 'ssh-keygen - make a key pair, so you can log in without a password.',
   'ssh-copy-id': 'ssh-copy-id USER@HOST - give a computer your public key.',
+  scp: 'scp SOURCE TARGET - copy files between computers over SSH. The far side is written USER@HOST:PATH.',
+  sha256sum: 'sha256sum FILE - print a fingerprint of a file. sha256sum -c LIST checks files against saved ones.',
   tar: 'tar -czf ARCHIVE NAME... packs files into an archive; -tzf lists one; -xzf unpacks it here.',
   df: 'df [-h] - show how full the disk is. -h gives sizes you can read.',
   du: 'du [-s] [-h] DIR - show how much room each directory takes. -s gives only the total.',
