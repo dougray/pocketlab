@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 dugcanlift
 // Keeps the whole app for offline use. All files of one version are cached together, so versions never mix.
-const CACHE = 'pocketlab-bcdbcba9f2f3';
+const CACHE = 'pocketlab-b0d53e0d877f';
 const FILES = [
   'icon-180.png',
   'icon-192.png',
@@ -18,6 +18,7 @@ const FILES = [
   'lessons/lesson14.js',
   'lessons/lesson15.js',
   'lessons/lesson16.js',
+  'lessons/lesson17.js',
   'lessons/lesson2.js',
   'lessons/lesson3.js',
   'lessons/lesson4.js',
@@ -28,6 +29,7 @@ const FILES = [
   'lessons/lesson9.js',
   'logo.png',
   'manifest.webmanifest',
+  'sim/commands/copy.js',
   'sim/commands/cron.js',
   'sim/commands/disk.js',
   'sim/commands/files.js',
@@ -39,6 +41,7 @@ const FILES = [
   'sim/commands/tar.js',
   'sim/commands/users.js',
   'sim/fs.js',
+  'sim/sha256.js',
   'sim/shell.js',
   'sim/users.js',
   'sim/world.js',

@@ -48,11 +48,14 @@ function hasKey(ctx, user) {
   return Boolean(key) && fs.exists(file) && fs.read(file, ROOT).split('\n').includes(key);
 }
 
+const rootRefused = (ctx, user) => user === 'root' && !ctx.world.server.services.ssh.rootLogin;
+const denied = (user, host) => no(`${user}@${host}: Permission denied (publickey,password).`, 255);
+
 function password(ctx, user, host, then, tries = 3) {
   return ctx.ask(`${user}@${host}'s password: `, { secret: true }, typed => {
     if (ctx.world.server.users.checkPassword(user, typed)) return then();
     if (tries > 1) return password(ctx, user, host, then, tries - 1);
-    return no(`${user}@${host}: Permission denied (publickey,password).`, 255);
+    return denied(user, host);
   });
 }
 
@@ -64,6 +67,25 @@ function login(ctx, user) {
   if (stack.length >= 8) return no('ssh: too many logins inside logins', 255);
   stack.push({ machine: 'server', user, cwd: server.users.home(user), history: [] });
   return ok(`Linux ${server.hostname} (pretend)\nYou are now on the server.`);
+}
+
+// Gets as far as being let in as user@host, then carries on. Used by commands that travel over SSH.
+export function connect(ctx, name, where, then) {
+  const laptop = ctx.world.laptop;
+  const host = where.slice(where.indexOf('@') + 1);
+  // the laptop runs no SSH server, so nothing can reach in to it
+  if (ctx.machine !== laptop && (host === laptop.hostname || host === laptop.address)) {
+    return no(`ssh: connect to host ${host} port 22: Connection refused`, 255);
+  }
+  const t = target(ctx, name, [where]);
+  if (t.error) return t.error;
+  return trusted(ctx, t.host, () => {
+    const { server } = ctx.world;
+    if (!server.services.ssh?.active) return no(`ssh: connect to host ${t.host} port 22: Connection refused`, 255);
+    if (hasKey(ctx, t.user) && server.users.has(t.user) && !rootRefused(ctx, t.user)) return then(t.user);
+    if (!server.services.ssh.passwords) return no(`${t.user}@${t.host}: Permission denied (publickey).`, 255);
+    return password(ctx, t.user, t.host, () => (rootRefused(ctx, t.user) ? denied(t.user, t.host) : then(t.user)));
+  });
 }
 
 function ssh(ctx, args) {
@@ -106,6 +128,7 @@ function copyId(ctx, args) {
     if (hasKey(ctx, t.user)) return ok('All keys were skipped because they already exist on the remote system.');
     if (!server.services.ssh.passwords) return no(`${t.user}@${t.host}: Permission denied (publickey).`, 255);
     return password(ctx, t.user, t.host, () => {
+      if (rootRefused(ctx, t.user)) return denied(t.user, t.host);
       const { fs, users } = server;
       const actor = users.actor(t.user);
       const dir = users.home(t.user) + '/.ssh';
