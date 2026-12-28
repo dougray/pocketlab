@@ -1,14 +1,12 @@
 # Pocketlab v1 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** A web app where someone new to Linux sets up and secures a pretend server, including SSH, on an old phone.
 
 **Architecture:** A pure JavaScript simulation (`web/sim/`) with no page access, lessons as data that check the simulation's state (`web/lessons/`), and a thin page (`web/ui/`) over both. Static files, served by GitHub Pages, cached by a service worker.
 
 **Tech Stack:** HTML, CSS, JavaScript ES modules; `node:test` and `node:assert` for tests (nothing from npm); Bash scan scripts; GitHub Actions.
 
-**Spec:** `docs/superpowers/specs/2026-12-19-pocketlab-design.md`
+**Spec:** `docs/specs/2026-12-19-pocketlab-design.md`
 
 ## Global Constraints
 - No third-party libraries, fonts, scripts, actions or scanners. No `package.json` dependencies, no build step.
