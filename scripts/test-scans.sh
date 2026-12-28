@@ -77,7 +77,7 @@ expect "ipv6 caught" 1 scan-identifiers.sh "$r"
 r="$(mkrepo)"; printf 'host my-box.tail1234.%s\n' "TS.NET" > "$r/n.txt"
 expect "uppercase tailnet caught" 1 scan-identifiers.sh "$r"
 
-r="$(mkrepo)"; printf 'cc noreply@anthropic.com and %s%s%s\n' "real" "@" "example.org" > "$r/n.txt"
+r="$(mkrepo)"; printf 'cc %s%s%s and %s%s%s\n' "ok" "@" "example.invalid" "real" "@" "example.org" > "$r/n.txt"
 expect "real email beside allowed one caught" 1 scan-identifiers.sh "$r"
 
 r="$(mkrepo)"; printf '127.0.0.1 and %s.%s.%s.%s\n' 203 0 113 7 > "$r/n.txt"
